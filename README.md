@@ -14,6 +14,8 @@ Kod bu depoya görev görev aktarılıyor; durum için [docs/ilerleme.md](docs/i
 ```bash
 npm install
 cp .env.example .env        # Windows: copy .env.example .env
+npm run db:generate
+npm run db:migrate          # veritabanı açıkken
 npm run dev                 # API :4000, arayüz :5180
 ```
 
