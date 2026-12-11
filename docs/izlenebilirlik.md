@@ -6,9 +6,9 @@ Kısaltmalar aktarılacak test dosyalarıdır: B = birim, K = kimlik, M = magaza
 
 | SRS | Görev | PR | Test | Durum |
 |---|---|---|---|---|
-| FR-01, NFR-04, NFR-05, NFR-13 (kayıt) | PROJ-06, 09 | | TC-01, TC-02 (K) | Yerelde hazır |
+| FR-01, NFR-04, NFR-05, NFR-13 (kayıt) | PROJ-06, 09 | | TC-01, TC-02 (K) | Yapıldı |
 | FR-02, FR-04 | – | | – | Ertelendi |
-| FR-03, NFR-06, NFR-07 | PROJ-07, 09 | | TC-04 (K) | Yerelde hazır |
+| FR-03, NFR-06, NFR-07 | PROJ-07, 09 | | TC-04 (K) | Yapıldı |
 | FR-05 | PROJ-08 | | TC-03 (K) | Yapıldı |
 | FR-06 | PROJ-07 | | K, A | Yapıldı (S-02) |
 | FR-07–FR-11, NFR-21 | PROJ-10 | | M | Yerelde hazır |
