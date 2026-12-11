@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: etiket
+          POSTGRES_PASSWORD: etiket_test
+          POSTGRES_DB: etiket_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U etiket -d etiket_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://etiket:etiket_test@localhost:5432/etiket_test?schema=public
+      DATABASE_URL: postgresql://etiket:etiket_test@localhost:5432/etiket_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

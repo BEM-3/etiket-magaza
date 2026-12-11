@@ -1,0 +1,361 @@
+// SRS Bölüm 7.1'deki 12 tablo. Alan adları izlenebilirlik için SRS ile birebir aynıdır.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Rol {
+  UYE
+  KATALOG
+  DEPO
+  ADMIN
+
+  @@map("rol")
+}
+
+enum HesapDurumu {
+  AKTIF
+  ASKIDA
+  SILINDI
+
+  @@map("hesap_durumu")
+}
+
+enum UrunDurumu {
+  TASLAK
+  SATISTA
+  KALDIRILDI
+
+  @@map("urun_durumu")
+}
+
+enum BirimDurumu {
+  DEPODA
+  SEVKIYATTA
+  MUSTERIDE
+  ILANDA
+  IADE_SURECINDE
+
+  @@map("birim_durumu")
+}
+
+enum DurumDerecesi {
+  ETIKETLI_YENI
+  COK_IYI
+  IYI
+  KULLANILMIS
+
+  @@map("durum_derecesi")
+}
+
+enum IlanDurumu {
+  YAYINDA
+  REZERVE
+  SATILDI
+  KALDIRILDI
+
+  @@map("ilan_durumu")
+}
+
+enum SiparisTipi {
+  MAGAZA
+  IKINCI_EL
+
+  @@map("siparis_tipi")
+}
+
+enum SiparisDurumu {
+  ODENDI
+  KARGODA
+  TESLIM_EDILDI
+  TAMAMLANDI
+  IADE_SURECINDE
+  IADE_EDILDI
+  IPTAL
+
+  @@map("siparis_durumu")
+}
+
+enum OdemeDurumu {
+  EMANETTE
+  SERBEST
+  HAKEDIS_ODENDI
+  IADE_EDILDI
+
+  @@map("odeme_durumu")
+}
+
+enum IadeTipi {
+  CAYMA
+  KOD_UYUSMAZLIGI
+  DURUM_UYUSMAZLIGI
+
+  @@map("iade_tipi")
+}
+
+enum IadeDurumu {
+  ACIK
+  URUN_YOLDA
+  ADMIN_INCELEMESINDE
+  ONAYLANDI
+  REDDEDILDI
+
+  @@map("iade_durumu")
+}
+
+/// 1. Tüm roller
+model Kullanici {
+  kullanici_id       Int         @id @default(autoincrement())
+  ad                 String      @db.VarChar(60)
+  soyad              String      @db.VarChar(60)
+  eposta             String      @unique @db.VarChar(160)
+  telefon            String      @db.VarChar(20)
+  sifre_hash         String      @db.VarChar(100)
+  rol                Rol         @default(UYE)
+  hesap_durumu       HesapDurumu @default(AKTIF)
+  uyari_sayisi       Int         @default(0)
+  iban_sifreli       String?     @db.VarChar(200)
+  tc_sifreli         String?     @db.VarChar(200)
+  eposta_dogrulandi  Boolean     @default(false)
+  kvkk_onay_tarihi   DateTime?
+  giris_hata_sayisi  Int         @default(0)
+  giris_kilit_bitis  DateTime?
+  kod_hata_sayisi    Int         @default(0)
+  kod_hata_baslangic DateTime?
+  ilan_kilit_bitis   DateTime?
+  kayit_tarihi       DateTime    @default(now())
+
+  birimler     UrunBirimi[]
+  ilanlar      Ilan[]
+  alislar      Siparis[]           @relation("alici")
+  satislar     Siparis[]           @relation("satici")
+  kararlar     IadeTalebi[]
+  parametreler SistemParametresi[]
+
+  @@map("kullanici")
+}
+
+/// 2. Ürün sınıflandırması (en fazla 3 seviye; uygulama kontrol eder)
+model Kategori {
+  kategori_id     Int        @id @default(autoincrement())
+  ad              String     @db.VarChar(60)
+  ust_kategori_id Int?
+  ust_kategori    Kategori?  @relation("agac", fields: [ust_kategori_id], references: [kategori_id], onDelete: Restrict)
+  alt_kategoriler Kategori[] @relation("agac")
+  urunler         Urun[]
+
+  @@map("kategori")
+}
+
+/// 3. Katalogdaki model
+model Urun {
+  urun_id           Int        @id @default(autoincrement())
+  kategori_id       Int
+  ad                String     @db.VarChar(120)
+  aciklama          String     @db.Text
+  kumas             String     @db.VarChar(200)
+  katalog_fiyati    Decimal    @db.Decimal(10, 2)
+  indirimli_fiyat   Decimal?   @db.Decimal(10, 2)
+  indirim_baslangic DateTime?
+  indirim_bitis     DateTime?
+  urun_durumu       UrunDurumu @default(TASLAK)
+  olusturma_tarihi  DateTime   @default(now())
+
+  kategori   Kategori      @relation(fields: [kategori_id], references: [kategori_id], onDelete: Restrict)
+  varyantlar UrunVaryant[]
+  gorseller  Gorsel[]
+
+  @@index([urun_durumu])
+  @@map("urun")
+}
+
+/// 4. Beden-renk kombinasyonu
+model UrunVaryant {
+  varyant_id Int    @id @default(autoincrement())
+  urun_id    Int
+  beden      String @db.VarChar(20)
+  renk       String @db.VarChar(30)
+
+  urun     Urun            @relation(fields: [urun_id], references: [urun_id], onDelete: Restrict)
+  birimler UrunBirimi[]
+  kalemler SiparisKalemi[]
+
+  @@unique([urun_id, beden, renk])
+  @@map("urun_varyant")
+}
+
+/// 5. Tek fiziksel parça
+model UrunBirimi {
+  birim_id         Int         @id @default(autoincrement())
+  varyant_id       Int
+  etiket_kodu      String      @unique @db.Char(12)
+  sahip_id         Int?
+  birim_durumu     BirimDurumu @default(DEPODA)
+  olusturma_tarihi DateTime    @default(now())
+
+  varyant  UrunVaryant     @relation(fields: [varyant_id], references: [varyant_id], onDelete: Restrict)
+  sahip    Kullanici?      @relation(fields: [sahip_id], references: [kullanici_id], onDelete: Restrict)
+  ilanlar  Ilan[]
+  kalemler SiparisKalemi[]
+
+  @@index([varyant_id, birim_durumu])
+  @@index([sahip_id])
+  @@map("urun_birimi")
+}
+
+/// 6. İkinci el ilanı
+model Ilan {
+  ilan_id               Int           @id @default(autoincrement())
+  birim_id              Int
+  satici_id             Int
+  durum_derecesi        DurumDerecesi
+  aciklama              String        @db.VarChar(500)
+  referans_fiyat        Decimal       @db.Decimal(10, 2)
+  min_fiyat             Decimal       @db.Decimal(10, 2)
+  max_fiyat             Decimal       @db.Decimal(10, 2)
+  fiyat                 Decimal       @db.Decimal(10, 2)
+  son_fiyat_degisikligi DateTime?
+  ilan_durumu           IlanDurumu    @default(YAYINDA)
+  rezerve_bitis         DateTime?
+  olusturma_tarihi      DateTime      @default(now())
+
+  birim     UrunBirimi      @relation(fields: [birim_id], references: [birim_id], onDelete: Restrict)
+  satici    Kullanici       @relation(fields: [satici_id], references: [kullanici_id], onDelete: Restrict)
+  gorseller Gorsel[]
+  kalemler  SiparisKalemi[]
+
+  @@index([ilan_durumu])
+  @@index([satici_id])
+  @@map("ilan")
+}
+
+/// 7. Ürün, ilan ve iade görselleri (üç FK'den tam olarak biri dolu: CHECK kısıtı migration içindedir)
+model Gorsel {
+  gorsel_id  Int    @id @default(autoincrement())
+  dosya_yolu String @db.VarChar(200)
+  sira       Int    @default(0)
+  urun_id    Int?
+  ilan_id    Int?
+  iade_id    Int?
+
+  urun Urun?       @relation(fields: [urun_id], references: [urun_id], onDelete: Restrict)
+  ilan Ilan?       @relation(fields: [ilan_id], references: [ilan_id], onDelete: Restrict)
+  iade IadeTalebi? @relation(fields: [iade_id], references: [iade_id], onDelete: Restrict)
+
+  @@map("gorsel")
+}
+
+/// 8. Mağaza veya ikinci el siparişi
+model Siparis {
+  siparis_id        Int           @id @default(autoincrement())
+  alici_id          Int
+  satici_id         Int?
+  siparis_tipi      SiparisTipi
+  siparis_durumu    SiparisDurumu @default(ODENDI)
+  teslimat_adresi   String        @db.Text
+  kargo_takip_no    String?       @db.VarChar(40)
+  olusturma_tarihi  DateTime      @default(now())
+  odeme_tarihi      DateTime?
+  kargo_tarihi      DateTime?
+  teslim_tarihi     DateTime?
+  onay_tarihi       DateTime?
+  kod_deneme_sayisi Int           @default(0)
+
+  alici    Kullanici       @relation("alici", fields: [alici_id], references: [kullanici_id], onDelete: Restrict)
+  satici   Kullanici?      @relation("satici", fields: [satici_id], references: [kullanici_id], onDelete: Restrict)
+  kalemler SiparisKalemi[]
+  odeme    Odeme?
+  iadeler  IadeTalebi[]
+
+  @@index([alici_id])
+  @@index([satici_id])
+  @@index([siparis_tipi, siparis_durumu])
+  @@map("siparis")
+}
+
+/// 9. Siparişteki her parça
+model SiparisKalemi {
+  kalem_id             Int       @id @default(autoincrement())
+  siparis_id           Int
+  varyant_id           Int
+  ilan_id              Int?
+  birim_id             Int?
+  birim_fiyat          Decimal   @db.Decimal(10, 2)
+  cayma_feragat_tarihi DateTime?
+
+  siparis Siparis      @relation(fields: [siparis_id], references: [siparis_id], onDelete: Restrict)
+  varyant UrunVaryant  @relation(fields: [varyant_id], references: [varyant_id], onDelete: Restrict)
+  ilan    Ilan?        @relation(fields: [ilan_id], references: [ilan_id], onDelete: Restrict)
+  birim   UrunBirimi?  @relation(fields: [birim_id], references: [birim_id], onDelete: Restrict)
+  iadeler IadeTalebi[]
+
+  @@index([siparis_id])
+  @@index([varyant_id])
+  @@index([birim_id])
+  @@map("siparis_kalemi")
+}
+
+/// 10. Emanet ve hakediş
+model Odeme {
+  odeme_id         Int         @id @default(autoincrement())
+  siparis_id       Int         @unique
+  tutar            Decimal     @db.Decimal(10, 2)
+  kargo_ucreti     Decimal     @db.Decimal(10, 2)
+  komisyon_orani   Decimal?    @db.Decimal(5, 4)
+  komisyon_tutari  Decimal?    @db.Decimal(10, 2)
+  satici_net       Decimal?    @db.Decimal(10, 2)
+  kesinti_tutari   Decimal     @default(0) @db.Decimal(10, 2)
+  odeme_durumu     OdemeDurumu @default(EMANETTE)
+  odeme_servis_ref String      @db.VarChar(80)
+  odeme_tarihi     DateTime    @default(now())
+  serbest_tarihi   DateTime?
+  hakedis_tarihi   DateTime?
+
+  siparis Siparis @relation(fields: [siparis_id], references: [siparis_id], onDelete: Restrict)
+
+  @@map("odeme")
+}
+
+/// 11. İade ve uyuşmazlıklar
+model IadeTalebi {
+  iade_id             Int        @id @default(autoincrement())
+  siparis_id          Int
+  kalem_id            Int
+  iade_tipi           IadeTipi
+  gerekce             String?    @db.Text
+  iade_durumu         IadeDurumu @default(ACIK)
+  iade_tutari         Decimal?   @db.Decimal(10, 2)
+  girilen_kodlar      String?    @db.VarChar(200)
+  iade_kargo_takip_no String?    @db.VarChar(40)
+  urun_teslim_tarihi  DateTime?
+  satici_kod_onayi    Boolean?
+  karar_veren_id      Int?
+  karar_gerekcesi     String?    @db.Text
+  acilis_tarihi       DateTime   @default(now())
+  karar_tarihi        DateTime?
+
+  siparis     Siparis       @relation(fields: [siparis_id], references: [siparis_id], onDelete: Restrict)
+  kalem       SiparisKalemi @relation(fields: [kalem_id], references: [kalem_id], onDelete: Restrict)
+  karar_veren Kullanici?    @relation(fields: [karar_veren_id], references: [kullanici_id], onDelete: Restrict)
+  gorseller   Gorsel[]
+
+  @@index([iade_durumu])
+  @@map("iade_talebi")
+}
+
+/// 12. Admin'in değiştirdiği eşikler (NFR-22)
+model SistemParametresi {
+  kod               String    @id @db.VarChar(60)
+  deger             String    @db.VarChar(2000)
+  aciklama          String    @db.VarChar(300)
+  guncelleyen_id    Int?
+  guncelleme_tarihi DateTime?
+
+  guncelleyen Kullanici? @relation(fields: [guncelleyen_id], references: [kullanici_id], onDelete: SetNull)
+
+  @@map("sistem_parametresi")
+}
