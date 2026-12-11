@@ -52,3 +52,8 @@ export async function urun(secenek: { fiyat?: number; beden?: string; ad?: strin
   const v = u.varyantlar[0];
   return { urun_id: u.urun_id, varyant_id: v.varyant_id };
 }
+
+export const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
