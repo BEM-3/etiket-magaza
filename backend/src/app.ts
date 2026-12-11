@@ -1,0 +1,21 @@
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import { GENEL_KLASOR, ortam } from './ortam.js';
+import { hataYakala } from './middleware/dogrula.js';
+import { kimlikYollari } from './modules/kimlik.js';
+import { vitrinYollari } from './modules/vitrin.js';
+
+export const app = express();
+
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(cors({ origin: ortam.WEB_ADRESI, exposedHeaders: ['Content-Disposition'] }));
+app.use(express.json({ limit: '200kb' }));
+app.use('/uploads', express.static(GENEL_KLASOR, { index: false, maxAge: '1d' }));
+
+app.get('/api/saglik', (_req, res) => void res.json({ durum: 'çalışıyor' }));
+app.use('/api/kimlik', kimlikYollari);
+app.use('/api/vitrin', vitrinYollari);
+
+app.use((_req, res) => void res.status(404).json({ mesaj: 'Aradığınız adres bulunamadı.' }));
+app.use(hataYakala);
