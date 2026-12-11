@@ -5,6 +5,7 @@ const url = process.env.TEST_DATABASE_URL ?? `postgresql://etiket:etiket_test@lo
 
 export default defineConfig({
   test: {
+    globalSetup: './tests/genel-kurulum.ts',
     // Testler aynı veritabanını paylaştığı için dosyalar sırayla çalışır.
     fileParallelism: false,
     testTimeout: 30_000,
