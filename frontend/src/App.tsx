@@ -1,8 +1,18 @@
+import { Route, Routes } from 'react-router';
+import { BagButon, Bos } from './components/arayuz';
+import { Duzen } from './components/Duzen';
+import { Giris, Kayit } from './pages/Kimlik';
+
+
 export default function App() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-16">
-      <h1 className="text-3xl font-semibold">Etiket</h1>
-      <p className="mt-2 text-ikincil">Doğrulanmış ikinci el destekli online moda mağazası. Ekranlar hazırlanıyor.</p>
-    </main>
+    <Routes>
+      <Route element={<Duzen />}>
+        <Route index element={<Bos>Ürünler yakında burada listelenecek.</Bos>} />
+        <Route path="giris" element={<Giris />} />
+        <Route path="kayit" element={<Kayit />} />
+        <Route path="*" element={<Bos eylem={<BagButon to="/">Ana sayfaya dön</BagButon>}>Aradığınız sayfa bulunamadı.</Bos>} />
+      </Route>
+    </Routes>
   );
 }
