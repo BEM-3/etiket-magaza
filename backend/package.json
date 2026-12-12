@@ -9,8 +9,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:yerel": "tsx --env-file=../.env scripts/yerel-db.ts",
+    "db:migrate": "node --env-file=../.env ../node_modules/prisma/build/index.js migrate deploy",
+    "db:seed": "tsx --env-file=../.env prisma/seed.ts",
+    "db:kur": "npm run db:migrate && npm run db:seed",
+    "isler": "tsx --env-file=../.env scripts/isleri-calistir.ts",
     "db:generate": "prisma generate",
-    "db:migrate": "node --env-file=../.env ../node_modules/prisma/build/index.js migrate deploy"
+    "db:sifirla": "tsx --env-file=../.env scripts/sifirla.ts && npm run db:seed"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

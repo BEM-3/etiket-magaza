@@ -11,21 +11,21 @@ Kısaltmalar aktarılacak test dosyalarıdır: B = birim, K = kimlik, M = magaza
 | FR-03, NFR-06, NFR-07 | PROJ-07, 09 | | TC-04 (K) | Yapıldı |
 | FR-05 | PROJ-08 | | TC-03 (K) | Yapıldı |
 | FR-06 | PROJ-07 | | K, A | Yapıldı (S-02) |
-| FR-07–FR-11, NFR-21 | PROJ-10 | | M | Yerelde hazır |
-| FR-12 | PROJ-11 | | M, İ | Yerelde hazır |
-| FR-13, BR-01, NFR-09 | PROJ-12 | | B, M | Yerelde hazır |
+| FR-07–FR-11, NFR-21 | PROJ-10 | | M | Yapıldı |
+| FR-12 | PROJ-11 | | M, İ | Yapıldı |
+| FR-13, BR-01, NFR-09 | PROJ-12 | | B, M | Yapıldı |
 | FR-14 | – | | – | Ertelendi |
-| FR-15, BR-27 | PROJ-12, 15 | | M | Yerelde hazır |
-| FR-16, FR-17, BR-02, BR-28 | PROJ-17 | | TC-05 (M) | Yerelde hazır |
-| FR-18 | PROJ-17, 18 | | M | Yerelde hazır |
+| FR-15, BR-27 | PROJ-12, 15 | | M | Yapıldı |
+| FR-16, FR-17, BR-02, BR-28 | PROJ-17 | | TC-05 (M) | Yapıldı |
+| FR-18 | PROJ-17, 18 | | M | Yapıldı |
 | FR-19, FR-37, BR-24 | – | | – | Ertelendi |
-| FR-20, BR-21, BR-26 | PROJ-14 | | M (API sınırları) | Yerelde hazır |
+| FR-20, BR-21, BR-26 | PROJ-14 | | M (API sınırları) | Yapıldı |
 | FR-21, BR-22, BR-30 | PROJ-24 | | TC-09, TC-10 (İ) | Yerelde hazır (S-01) |
 | FR-22, NFR-15 | PROJ-15, 24 | | TC-10 (İ), M | Yerelde hazır |
-| FR-23, BR-08, NFR-10 | PROJ-15 | | TC-14 (M) | Yerelde hazır (S-05) |
+| FR-23, BR-08, NFR-10 | PROJ-15 | | TC-14 (M) | Yapıldı (S-05) |
 | FR-24, BR-13 | PROJ-24 | | TC-08 (İ) | Yerelde hazır |
-| FR-25 | PROJ-16 | | TC-13 (M) | Yerelde hazır |
-| FR-26, NFR-24 | PROJ-19 | | TC-13 (M) | Yerelde hazır |
+| FR-25 | PROJ-16 | | TC-13 (M) | Yapıldı |
+| FR-26, NFR-24 | PROJ-19 | | TC-13 (M) | Yapıldı |
 | FR-27, NFR-11, NFR-25 | PROJ-20 | | TC-15 (İ), B | Yerelde hazır |
 | FR-28, BR-03–BR-06, NFR-23, NFR-02 | PROJ-21 | | TC-06 (İ) | Yerelde hazır (S-03) |
 | FR-29–FR-31, BR-07, BR-19 | PROJ-22 | | TC-07 (İ) | Yerelde hazır (S-04) |
@@ -46,4 +46,4 @@ Kısaltmalar aktarılacak test dosyalarıdır: B = birim, K = kimlik, M = magaza
 | BR-25, BR-29 | PROJ-15, 24 | | TC-14 (M), TC-08 (İ) | Yerelde hazır |
 | NFR-16 | tüm ekranlar | | Elle: 360, 768, 1920 px | Yerelde hazır (Chromium) |
 | NFR-17 | tümü | | Tüm testlerde mesaj kontrolleri | Yerelde hazır |
-| SRS 7.1 (12 tablo, CHECK) | PROJ-03, 04 | | sema | İncelemede (seed hariç) |
+| SRS 7.1 (12 tablo, CHECK) | PROJ-03, 04 | | sema | Yapıldı |
