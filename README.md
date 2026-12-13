@@ -15,11 +15,24 @@ Kod bu depoya görev görev aktarılıyor; durum için [docs/ilerleme.md](docs/i
 npm install
 cp .env.example .env        # Windows: copy .env.example .env
 npm run db:generate
-npm run db:migrate          # veritabanı açıkken
+npm run db:kur              # migration + demo verisi (veritabanı açıkken)
 npm run dev                 # API :4000, arayüz :5180
 ```
 
 `.env` repoya eklenmez. `.env.example` içindeki değerler yalnızca yerel demo içindir.
+
+## Demo hesaplar
+
+Tüm hesapların şifresi `Demo1234`. **Yalnızca yerel demo içindir;** kişiler, IBAN ve TC değerleri kurgudur.
+
+| Rol | E-posta |
+|---|---|
+| Admin | admin@etiket.local |
+| Katalog Yöneticisi | katalog@etiket.local |
+| Depo Görevlisi | depo@etiket.local |
+| Üye (satıcı) | elif@etiket.local |
+| Üye (alıcı) | mert@etiket.local |
+| Üye (alıcı ve satıcı) | zeynep@etiket.local |
 
 ## Denetimler
 
