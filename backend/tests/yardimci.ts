@@ -63,3 +63,9 @@ export const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 );
+
+let takip = 0;
+export const takipNo = () => `TKP-${String(++takip).padStart(6, '0')}`;
+
+export const teslimBildir = (takip_no: string, ek: object = {}, anahtar = 'test-kargo-anahtari') =>
+  request(app).post('/api/integrations/cargo/delivered').set('x-kargo-anahtari', anahtar).send({ takip_no, ...ek });

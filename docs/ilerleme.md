@@ -9,7 +9,7 @@
 | 4 | PROJ-10: katalog yönetimi | @240502016-cloud | 09.12 | Tamamlandı |  |
 | 5 | PROJ-04, 12, 13: depo stok girişi, demo verisi, testler | @Docmaster64 | 10.12 | Tamamlandı |  |
 | 6 | PROJ-14–16: sepet, ödeme, Siparişlerim | @240502016-cloud | 11.12 | Tamamlandı |  |
-| 7 | PROJ-17–19: depo hazırlık, kargo, Gardırobum | @HappyCoder981 | 11.12 | Planlandı |  |
+| 7 | PROJ-17–19: depo hazırlık, kargo, Gardırobum | @HappyCoder981 | 11.12 | Tamamlandı |  |
 | 8 | PROJ-20–22, 27: satıcı profili, kod doğrulama, ilan | @Docmaster64 | 12.12 | Planlandı |  |
 | 9 | PROJ-23–25: ilan detayı, satın alma, satıcı kargosu | @240502016-cloud | 13.12 | Planlandı |  |
 | 10 | PROJ-26: teslimat kodu onayı, zamanlanmış işler | @HappyCoder981 | 13.12 | Planlandı |  |

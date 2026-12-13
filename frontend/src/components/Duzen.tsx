@@ -7,7 +7,7 @@ import { Rozet } from './arayuz';
 import { useSepet } from './sepet';
 
 const MENU: Record<Rol, [string, string][]> = {
-  UYE: [['/siparislerim', 'Siparişlerim']],
+  UYE: [['/siparislerim', 'Siparişlerim'], ['/gardirop', 'Gardırobum']],
   KATALOG: [['/katalog', 'Katalog']],
   DEPO: [['/depo', 'Depo']],
   ADMIN: [],

@@ -6,6 +6,7 @@ import { BagButon, Bos } from './components/arayuz';
 import { Duzen } from './components/Duzen';
 import AnaSayfa from './pages/AnaSayfa';
 import Depo from './pages/Depo';
+import Gardirop from './pages/Gardirop';
 import { Giris, Kayit } from './pages/Kimlik';
 import Katalog from './pages/Katalog';
 import Odeme from './pages/Odeme';
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="sepet" element={<Sepet />} />
         <Route path="odeme" element={yalniz('UYE', <Odeme />)} />
         <Route path="siparislerim" element={yalniz('UYE', <Siparislerim />)} />
+        <Route path="gardirop" element={yalniz('UYE', <Gardirop />)} />
         <Route path="katalog" element={yalniz('KATALOG', <Katalog />)} />
         <Route path="depo" element={yalniz('DEPO', <Depo />)} />
         <Route path="*" element={<Bos eylem={<BagButon to="/">Ana sayfaya dön</BagButon>}>Aradığınız sayfa bulunamadı.</Bos>} />
