@@ -6,6 +6,8 @@ import { hataYakala } from './middleware/dogrula.js';
 import { depoYollari } from './modules/depo.js';
 import { katalogYollari } from './modules/katalog.js';
 import { kimlikYollari } from './modules/kimlik.js';
+import { odemeYollari } from './modules/odeme.js';
+import { siparisYollari } from './modules/siparis.js';
 import { vitrinYollari } from './modules/vitrin.js';
 
 export const app = express();
@@ -20,6 +22,8 @@ app.use('/api/kimlik', kimlikYollari);
 app.use('/api/vitrin', vitrinYollari);
 app.use('/api/katalog', katalogYollari);
 app.use('/api/depo', depoYollari);
+app.use('/api/odeme', odemeYollari);
+app.use('/api/siparisler', siparisYollari);
 
 app.use((_req, res) => void res.status(404).json({ mesaj: 'Aradığınız adres bulunamadı.' }));
 app.use(hataYakala);
