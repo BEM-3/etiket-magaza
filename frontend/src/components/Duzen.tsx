@@ -4,9 +4,10 @@ import { ROL_ADI } from '../api/bicim';
 import type { Rol } from '../api/istemci';
 import { ANA_SAYFA, useOturum } from '../auth/oturum';
 import { Rozet } from './arayuz';
+import { useSepet } from './sepet';
 
 const MENU: Record<Rol, [string, string][]> = {
-  UYE: [],
+  UYE: [['/siparislerim', 'Siparişlerim']],
   KATALOG: [['/katalog', 'Katalog']],
   DEPO: [['/depo', 'Depo']],
   ADMIN: [],
@@ -39,6 +40,7 @@ function Arama() {
 
 export function Duzen() {
   const { kullanici, cikisYap } = useOturum();
+  const { toplamAdet } = useSepet();
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
@@ -54,6 +56,7 @@ export function Duzen() {
           {uyeMi && <Arama />}
           <nav className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.95rem]" aria-label="Ana menü">
             {kullanici && MENU[kullanici.rol].map(([to, ad]) => <NavLink key={to} to={to} end className={bag}>{ad}</NavLink>)}
+            {uyeMi && <NavLink to="/sepet" className={bag}>Sepet{toplamAdet > 0 && ` (${toplamAdet})`}</NavLink>}
             {kullanici ? (
               <>
                 <span className="flex items-center gap-2 text-ikincil">{kullanici.ad} <Rozet>{ROL_ADI[kullanici.rol]}</Rozet></span>
