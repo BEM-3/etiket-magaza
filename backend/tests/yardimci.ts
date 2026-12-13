@@ -4,6 +4,7 @@ import request from 'supertest';
 import { app } from '../src/app.js';
 import { db } from '../src/db.js';
 import { belirtecUret } from '../src/middleware/kimlik.js';
+import { parcaUret } from '../src/modules/depo.js';
 import { PARAMETRELER } from '../src/services/parametre.js';
 
 export { app, db, request };
@@ -38,7 +39,7 @@ export const istek = (o: Oyuncu | null, metot: Metot, yol: string, govde?: objec
   return govde ? r.send(govde) : r;
 };
 
-export async function urun(secenek: { fiyat?: number; beden?: string; ad?: string } = {}) {
+export async function urun(secenek: { fiyat?: number; stok?: number; beden?: string; ad?: string } = {}) {
   const kategori = await db.kategori.create({ data: { ad: 'Trençkot' } });
   const u = await db.urun.create({
     data: {
@@ -50,7 +51,7 @@ export async function urun(secenek: { fiyat?: number; beden?: string; ad?: strin
     include: { varyantlar: true },
   });
   const v = u.varyantlar[0];
-  return { urun_id: u.urun_id, varyant_id: v.varyant_id };
+  return { urun_id: u.urun_id, varyant_id: v.varyant_id, kodlar: secenek.stok ? await parcaUret(v.varyant_id, secenek.stok) : [] };
 }
 
 export const PNG = Buffer.from(

@@ -85,3 +85,26 @@ describe('vitrin filtreleri (FR-12)', () => {
     expect(await ara('tur=ikinci_el')).toEqual([]);
   });
 });
+
+describe('depo (FR-13)', () => {
+  it('stok girişi adet kadar benzersiz kod üretir', async () => {
+    const depo = await oyuncu('DEPO');
+    const { varyant_id } = await urun();
+    const r = await istek(depo, 'post', '/depo/stok', { varyant_id, adet: 50 });
+    expect(r.status).toBe(201);
+    expect(new Set(r.body.kodlar).size).toBe(50);
+    expect(await db.urunBirimi.count({ where: { varyant_id, birim_durumu: 'DEPODA', sahip_id: null } })).toBe(50);
+    for (const adet of [0, -1, 1.5, 501]) expect((await istek(depo, 'post', '/depo/stok', { varyant_id, adet })).status).toBe(400);
+  });
+});
+
+describe('veri modeli', () => {
+  it('görselde üç FK’den tam olarak biri dolu olmalıdır (CHECK)', async () => {
+    const { urun_id } = await urun();
+    await expect(db.gorsel.create({ data: { dosya_yolu: 'genel/x.png' } })).rejects.toThrow();
+    const o = await oyuncu();
+    const b = await db.urunBirimi.create({ data: { varyant_id: 1, etiket_kodu: 'AAAAAAAAAAAA', sahip_id: o.id } });
+    const i = await db.ilan.create({ data: { birim_id: b.birim_id, satici_id: o.id, durum_derecesi: 'IYI', aciklama: 'x', referans_fiyat: 1, min_fiyat: 1, max_fiyat: 1, fiyat: 1 } });
+    await expect(db.gorsel.create({ data: { dosya_yolu: 'genel/x.png', urun_id, ilan_id: i.ilan_id } })).rejects.toThrow();
+  });
+});
