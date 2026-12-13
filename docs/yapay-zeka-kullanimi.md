@@ -11,6 +11,6 @@ Araç: Claude Code (Anthropic). "Ekibin doğrulaması" sütununu, kodu okuyup de
 | 30.11.2026 | PROJ-10–12 | Katalog, vitrin, depo stok girişi | Docmaster64, 13.12.2026: depo stok girişi ve etiket kodu üretimini inceledim, testleri ve buildi çalıştırdım; değişiklik yok |
 | 30.11.2026 | PROJ-13, 31 | Otomatik testler (106 test) | Docmaster64, 13.12.2026: birim ve stok testlerini çalıştırdım; değişiklik yok |
 | 30.11.2026 | PROJ-14–19 | Sepet, ödeme, sipariş, depo hazırlık, teslim, gardırop | |
-| 30.11.2026 | PROJ-20–27 | Satıcı profili, kod doğrulama, ilan, satın alma, teslimat onayı, zamanlanmış işler | |
+| 30.11.2026 | PROJ-20–27 | Satıcı profili, kod doğrulama, ilan, satın alma, teslimat onayı, zamanlanmış işler | Docmaster64, 13.12.2026: satıcı profili, kod doğrulama ve ilan modüllerini inceledim, lint, typecheck, test ve build çalıştırdım; değişiklik yok |
 | 30.11.2026 | PROJ-28–30 | Admin, uyuşmazlık, dashboard | |
 | 30.11.2026 | PROJ-33 | README | |
