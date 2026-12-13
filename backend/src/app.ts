@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { GENEL_KLASOR, ortam } from './ortam.js';
 import { hataYakala } from './middleware/dogrula.js';
+import { depoYollari } from './modules/depo.js';
 import { katalogYollari } from './modules/katalog.js';
 import { kimlikYollari } from './modules/kimlik.js';
 import { vitrinYollari } from './modules/vitrin.js';
@@ -18,6 +19,7 @@ app.get('/api/saglik', (_req, res) => void res.json({ durum: 'çalışıyor' }))
 app.use('/api/kimlik', kimlikYollari);
 app.use('/api/vitrin', vitrinYollari);
 app.use('/api/katalog', katalogYollari);
+app.use('/api/depo', depoYollari);
 
 app.use((_req, res) => void res.status(404).json({ mesaj: 'Aradığınız adres bulunamadı.' }));
 app.use(hataYakala);
