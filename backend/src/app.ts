@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { GENEL_KLASOR, ortam } from './ortam.js';
 import { hataYakala } from './middleware/dogrula.js';
 import { kimlikYollari } from './modules/kimlik.js';
+import { vitrinYollari } from './modules/vitrin.js';
 
 export const app = express();
 
@@ -14,6 +15,7 @@ app.use('/uploads', express.static(GENEL_KLASOR, { index: false, maxAge: '1d' })
 
 app.get('/api/saglik', (_req, res) => void res.json({ durum: 'çalışıyor' }));
 app.use('/api/kimlik', kimlikYollari);
+app.use('/api/vitrin', vitrinYollari);
 
 app.use((_req, res) => void res.status(404).json({ mesaj: 'Aradığınız adres bulunamadı.' }));
 app.use(hataYakala);

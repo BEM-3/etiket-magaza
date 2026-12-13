@@ -12,7 +12,7 @@ Kısaltmalar aktarılacak test dosyalarıdır: B = birim, K = kimlik, M = magaza
 | FR-05 | PROJ-08 | | TC-03 (K) | Yapıldı |
 | FR-06 | PROJ-07 | | K, A | Yapıldı (S-02) |
 | FR-07–FR-11, NFR-21 | PROJ-10 | | M | Yerelde hazır |
-| FR-12 | PROJ-11 | | M, İ | Yerelde hazır |
+| FR-12 | PROJ-11 | | M, İ | Yapıldı |
 | FR-13, BR-01, NFR-09 | PROJ-12 | | B, M | Yerelde hazır |
 | FR-14 | – | | – | Ertelendi |
 | FR-15, BR-27 | PROJ-12, 15 | | M | Yerelde hazır |

@@ -5,7 +5,7 @@
 | 0 | PROJ-01, 02, 03, 05: repo, CI, şema, dokümanlar | @240502016-cloud | 01.12 | Tamamlandı | #4, #5, #6, #7 |
 | 1 | PROJ-06–08: kayıt, giriş, rol kontrolü (API) | @HappyCoder981 | 08.12 | Tamamlandı |  |
 | 2 | PROJ-09: giriş ve kayıt ekranları, menü | @Docmaster64 | 08.12 | Tamamlandı |  |
-| 3 | PROJ-11: vitrin, ana sayfa, ürün detayı | @HappyCoder981 | 09.12 | Planlandı |  |
+| 3 | PROJ-11: vitrin, ana sayfa, ürün detayı | @HappyCoder981 | 09.12 | Tamamlandı |  |
 | 4 | PROJ-10: katalog yönetimi | @240502016-cloud | 09.12 | Planlandı |  |
 | 5 | PROJ-04, 12, 13: depo stok girişi, demo verisi, testler | @Docmaster64 | 10.12 | Planlandı |  |
 | 6 | PROJ-14–16: sepet, ödeme, Siparişlerim | @240502016-cloud | 11.12 | Planlandı |  |

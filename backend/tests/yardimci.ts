@@ -37,3 +37,18 @@ export const istek = (o: Oyuncu | null, metot: Metot, yol: string, govde?: objec
   if (o) r = r.set('Authorization', `Bearer ${o.t}`);
   return govde ? r.send(govde) : r;
 };
+
+export async function urun(secenek: { fiyat?: number; beden?: string; ad?: string } = {}) {
+  const kategori = await db.kategori.create({ data: { ad: 'Trençkot' } });
+  const u = await db.urun.create({
+    data: {
+      kategori_id: kategori.kategori_id, ad: secenek.ad ?? 'Klasik Trençkot', aciklama: 'Deneme ürünü açıklaması', kumas: 'Pamuk',
+      katalog_fiyati: secenek.fiyat ?? 1000, urun_durumu: 'SATISTA',
+      gorseller: { create: { dosya_yolu: 'genel/deneme.png' } },
+      varyantlar: { create: { beden: secenek.beden ?? 'M', renk: 'Siyah' } },
+    },
+    include: { varyantlar: true },
+  });
+  const v = u.varyantlar[0];
+  return { urun_id: u.urun_id, varyant_id: v.varyant_id };
+}
