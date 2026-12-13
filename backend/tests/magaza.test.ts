@@ -1,8 +1,73 @@
 // Akış 1: katalog → stok → sipariş → depo → teslim → gardırop
 import { beforeEach, describe, expect, it } from 'vitest';
-import { db, istek, temizle, urun } from './yardimci.js';
+import { ekle, GUN } from '../src/services/zaman.js';
+import { app, db, istek, oyuncu, PNG, request, temizle, urun, type Oyuncu } from './yardimci.js';
 
 beforeEach(temizle);
+
+describe('katalog (FR-07–FR-11, NFR-21)', () => {
+  const olustur = (o: Oyuncu, kategori_id: number, dosyalar: [Buffer, string][] = [[PNG, 'a.png']], ek: Record<string, string> = {}) => {
+    let r = request(app).post('/api/katalog/urunler').set('Authorization', `Bearer ${o.t}`);
+    const alanlar = { ad: 'Yün Kazak', aciklama: 'Bisiklet yaka yün kazak', kumas: 'Yün', katalog_fiyati: '1200', kategori_id: String(kategori_id), ...ek };
+    for (const [k, v] of Object.entries(alanlar)) r = r.field(k, v);
+    for (const [b, ad] of dosyalar) r = r.attach('gorseller', b, ad);
+    return r;
+  };
+
+  it('ürün taslak açılır, varyantsız satışa çıkamaz, satışa açılınca vitrinde görünür', async () => {
+    const o = await oyuncu('KATALOG');
+    const k = await istek(o, 'post', '/katalog/kategoriler', { ad: 'Kadın' });
+    const u = await olustur(o, k.body.kategori_id);
+    expect(u.status).toBe(201);
+    expect(u.body.urun_durumu).toBe('TASLAK');
+    const yol = `/katalog/urunler/${u.body.urun_id}`;
+    expect((await istek(o, 'patch', `${yol}/durum`, { urun_durumu: 'SATISTA' })).body.mesaj).toContain('en az bir beden ve renk');
+    await istek(o, 'post', `${yol}/varyantlar`, { beden: 'M', renk: 'Krem' }).expect(201);
+    expect((await istek(o, 'post', `${yol}/varyantlar`, { beden: 'm', renk: 'KREM' })).status).toBe(409);
+    expect((await istek(null, 'get', '/vitrin')).body.toplam).toBe(0);
+    await istek(o, 'patch', `${yol}/durum`, { urun_durumu: 'SATISTA' }).expect(200);
+    expect((await istek(null, 'get', '/vitrin')).body.toplam).toBe(1);
+    await istek(o, 'patch', `${yol}/durum`, { urun_durumu: 'KALDIRILDI' }).expect(200);
+    expect((await istek(null, 'get', `/vitrin/urunler/${u.body.urun_id}`)).status).toBe(404);
+  });
+
+  it('görsel: en az 1, en fazla 8, yalnızca JPG/PNG içeriği ve en fazla 5 MB', async () => {
+    const o = await oyuncu('KATALOG');
+    const { kategori_id } = await db.kategori.create({ data: { ad: 'K' } });
+    expect((await olustur(o, kategori_id, [])).body.mesaj).toContain('1 ile 8 arasında');
+    expect((await olustur(o, kategori_id, Array.from({ length: 9 }, (_, i) => [PNG, `${i}.png`]))).body.mesaj).toContain('En fazla 8');
+    expect((await olustur(o, kategori_id, [[Buffer.from('<svg onload=alert(1)>'), 'sahte.png']])).body.mesaj).toContain('JPG veya PNG');
+    expect((await olustur(o, kategori_id, [[Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]), 'buyuk.png']])).body.mesaj).toContain('5 MB');
+    expect(await db.urun.count()).toBe(0);
+  });
+
+  it('kategori ağacı en fazla 3 seviyedir', async () => {
+    const o = await oyuncu('KATALOG');
+    const ekle3 = (ad: string, ust?: number) => istek(o, 'post', '/katalog/kategoriler', { ad, ust_kategori_id: ust });
+    const a = await ekle3('Kadın');
+    const b = await ekle3('Dış Giyim', a.body.kategori_id);
+    const c = await ekle3('Trençkot', b.body.kategori_id);
+    expect(c.status).toBe(201);
+    const d = await ekle3('Kısa', c.body.kategori_id);
+    expect(d.status).toBe(400);
+    expect(d.body.mesaj).toContain('en fazla 3 seviye');
+    expect((await istek(o, 'delete', `/katalog/kategoriler/${a.body.kategori_id}`)).status).toBe(409);
+  });
+
+  it('tarihli indirim yalnızca aralığında geçerlidir', async () => {
+    const o = await oyuncu('KATALOG');
+    const { urun_id } = await urun({ fiyat: 1000 });
+    const yol = `/katalog/urunler/${urun_id}/indirim`;
+    const indirim = (f: number, b: number, s: number) =>
+      istek(o, 'put', yol, { indirimli_fiyat: f, indirim_baslangic: ekle(new Date(), b * GUN), indirim_bitis: ekle(new Date(), s * GUN) });
+    expect((await indirim(1000, -1, 1)).status).toBe(400);
+    expect((await indirim(800, 2, 1)).status).toBe(400);
+    await indirim(800, -1, 1).expect(200);
+    expect((await istek(null, 'get', `/vitrin/urunler/${urun_id}`)).body).toMatchObject({ fiyat: 800, eski_fiyat: 1000 });
+    await indirim(800, 1, 2).expect(200);
+    expect((await istek(null, 'get', `/vitrin/urunler/${urun_id}`)).body).toMatchObject({ fiyat: 1000, eski_fiyat: null });
+  });
+});
 
 describe('vitrin filtreleri (FR-12)', () => {
   it('kategori alt ağacı, beden, fiyat ve Türkçe arama', async () => {

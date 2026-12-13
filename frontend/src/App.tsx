@@ -1,10 +1,15 @@
+import type { ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
+import type { Rol } from './api/istemci';
+import { Korumali } from './auth/oturum';
 import { BagButon, Bos } from './components/arayuz';
 import { Duzen } from './components/Duzen';
 import AnaSayfa from './pages/AnaSayfa';
 import { Giris, Kayit } from './pages/Kimlik';
+import Katalog from './pages/Katalog';
 import UrunDetay from './pages/UrunDetay';
 
+const yalniz = (rol: Rol, sayfa: ReactNode) => <Korumali roller={[rol]}>{sayfa}</Korumali>;
 
 export default function App() {
   return (
@@ -14,6 +19,7 @@ export default function App() {
         <Route path="urun/:id" element={<UrunDetay />} />
         <Route path="giris" element={<Giris />} />
         <Route path="kayit" element={<Kayit />} />
+        <Route path="katalog" element={yalniz('KATALOG', <Katalog />)} />
         <Route path="*" element={<Bos eylem={<BagButon to="/">Ana sayfaya dön</BagButon>}>Aradığınız sayfa bulunamadı.</Bos>} />
       </Route>
     </Routes>

@@ -7,7 +7,7 @@ import { Rozet } from './arayuz';
 
 const MENU: Record<Rol, [string, string][]> = {
   UYE: [],
-  KATALOG: [],
+  KATALOG: [['/katalog', 'Katalog']],
   DEPO: [],
   ADMIN: [],
 };
