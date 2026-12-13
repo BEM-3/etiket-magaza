@@ -13,7 +13,7 @@ Kısaltmalar aktarılacak test dosyalarıdır: B = birim, K = kimlik, M = magaza
 | FR-06 | PROJ-07 | | K, A | Yapıldı (S-02) |
 | FR-07–FR-11, NFR-21 | PROJ-10 | | M | Yapıldı |
 | FR-12 | PROJ-11 | | M, İ | Yapıldı |
-| FR-13, BR-01, NFR-09 | PROJ-12 | | B, M | Yerelde hazır |
+| FR-13, BR-01, NFR-09 | PROJ-12 | | B, M | Yapıldı |
 | FR-14 | – | | – | Ertelendi |
 | FR-15, BR-27 | PROJ-12, 15 | | M | Yerelde hazır |
 | FR-16, FR-17, BR-02, BR-28 | PROJ-17 | | TC-05 (M) | Yerelde hazır |
@@ -46,4 +46,4 @@ Kısaltmalar aktarılacak test dosyalarıdır: B = birim, K = kimlik, M = magaza
 | BR-25, BR-29 | PROJ-15, 24 | | TC-14 (M), TC-08 (İ) | Yerelde hazır |
 | NFR-16 | tüm ekranlar | | Elle: 360, 768, 1920 px | Yerelde hazır (Chromium) |
 | NFR-17 | tümü | | Tüm testlerde mesaj kontrolleri | Yerelde hazır |
-| SRS 7.1 (12 tablo, CHECK) | PROJ-03, 04 | | sema | İncelemede (seed hariç) |
+| SRS 7.1 (12 tablo, CHECK) | PROJ-03, 04 | | sema | Yapıldı |
