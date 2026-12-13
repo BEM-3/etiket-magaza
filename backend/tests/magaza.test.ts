@@ -1,9 +1,16 @@
 // Akış 1: katalog → stok → sipariş → depo → teslim → gardırop
 import { beforeEach, describe, expect, it } from 'vitest';
+import { odemeServisi } from '../src/services/odeme.js';
 import { ekle, GUN } from '../src/services/zaman.js';
-import { app, db, istek, oyuncu, PNG, request, temizle, urun, type Oyuncu } from './yardimci.js';
+import { ADRES, app, db, istek, oyuncu, PNG, request, temizle, urun, type Oyuncu } from './yardimci.js';
 
 beforeEach(temizle);
+
+async function magazaOde(o: Oyuncu, kalemler: { varyant_id: number; adet: number }[]) {
+  const r = await istek(o, 'post', '/odeme/magaza', { kalemler, adres: ADRES });
+  if (r.status !== 201) return r;
+  return istek(o, 'post', '/odeme/sonuc', { belirtec: r.body.odeme_belirteci, basarili: true });
+}
 
 describe('katalog (FR-07–FR-11, NFR-21)', () => {
   const olustur = (o: Oyuncu, kategori_id: number, dosyalar: [Buffer, string][] = [[PNG, 'a.png']], ek: Record<string, string> = {}) => {
@@ -83,6 +90,63 @@ describe('vitrin filtreleri (FR-12)', () => {
     expect(await ara('max=500&min=')).toEqual(['Keten Gömlek']);
     expect(await ara(`q=${encodeURIComponent('ŞİŞME')}`)).toEqual(['Şişme Mont']);
     expect(await ara('tur=ikinci_el')).toEqual([]);
+  });
+});
+
+describe('sepet ve ödeme', () => {
+  it('TC-14: 1.499 TL sepette 60 TL, 1.500 TL sepette 0 TL kargo (BR-25)', async () => {
+    const o = await oyuncu();
+    for (const [fiyat, kargo] of [[1499, 60], [1500, 0]]) {
+      const { varyant_id } = await urun({ fiyat, stok: 1 });
+      const ozet = await istek(null, 'post', '/odeme/sepet-ozeti', { kalemler: [{ varyant_id, adet: 1 }] });
+      expect(ozet.body).toMatchObject({ tutar: fiyat, kargo, toplam: fiyat + kargo });
+      const s = await magazaOde(o, [{ varyant_id, adet: 1 }]);
+      const odeme = await db.odeme.findUniqueOrThrow({ where: { siparis_id: s.body.siparis_id } });
+      expect([Number(odeme.tutar), Number(odeme.kargo_ucreti), odeme.odeme_durumu]).toEqual([fiyat, kargo, 'EMANETTE']);
+    }
+  });
+
+  it('her adet ayrı kalemdir (BR-28) ve aynı varyanttan en fazla 10 adet alınır (BR-26)', async () => {
+    const o = await oyuncu();
+    const { varyant_id } = await urun({ stok: 12 });
+    expect((await magazaOde(o, [{ varyant_id, adet: 6 }, { varyant_id, adet: 5 }])).body.mesaj).toContain('en fazla 10 adet');
+    const s = await magazaOde(o, [{ varyant_id, adet: 10 }]);
+    expect(await db.siparisKalemi.count({ where: { siparis_id: s.body.siparis_id } })).toBe(10);
+    // BR-27: 12 depoda − 10 ayrılmış = 2
+    expect((await istek(null, 'post', '/odeme/sepet-ozeti', { kalemler: [{ varyant_id, adet: 3 }] })).body.satirlar[0].sorun).toBe('Stokta yalnızca 2 adet kaldı.');
+  });
+
+  it('son parçaya eşzamanlı iki ödeme: biri sipariş olur, diğeri iade edilir (FR-22, BR-27)', async () => {
+    const [a, b] = [await oyuncu(), await oyuncu()];
+    const { varyant_id } = await urun({ fiyat: 500, stok: 1 });
+    const kalemler = [{ varyant_id, adet: 1 }];
+    const t = await Promise.all([a, b].map(async (o) => (await istek(o, 'post', '/odeme/magaza', { kalemler, adres: ADRES })).body.odeme_belirteci));
+    const r = await Promise.all([a, b].map((o, i) => istek(o, 'post', '/odeme/sonuc', { belirtec: t[i], basarili: true })));
+    expect(r.map((x) => x.status).sort()).toEqual([201, 409]);
+    expect(r.find((x) => x.status === 409)!.body.mesaj).toContain('Ödemeniz iade edildi');
+    expect(await db.siparis.count()).toBe(1);
+    expect(odemeServisi.iadeler).toEqual([expect.objectContaining({ tutar: 560 })]);
+  });
+
+  it('aynı ödeme sonucu iki kez gelirse tek sipariş oluşur ve iade yapılmaz', async () => {
+    const o = await oyuncu();
+    const { varyant_id } = await urun({ stok: 5 });
+    const { body } = await istek(o, 'post', '/odeme/magaza', { kalemler: [{ varyant_id, adet: 1 }], adres: ADRES });
+    const r = await Promise.all([1, 2, 3].map(() => istek(o, 'post', '/odeme/sonuc', { belirtec: body.odeme_belirteci, basarili: true })));
+    expect(r.map((x) => x.status).sort()).toEqual([201, 409, 409]);
+    expect(await db.siparis.count()).toBe(1);
+    expect(odemeServisi.iadeler).toEqual([]);
+  });
+
+  it('başarısız ödeme sipariş oluşturmaz; başkasının oturumu kullanılamaz; personel sipariş veremez', async () => {
+    const o = await oyuncu();
+    const { varyant_id } = await urun({ stok: 1 });
+    const kalemler = [{ varyant_id, adet: 1 }];
+    const { body } = await istek(o, 'post', '/odeme/magaza', { kalemler, adres: ADRES });
+    expect((await istek(o, 'post', '/odeme/sonuc', { belirtec: body.odeme_belirteci, basarili: false })).status).toBe(402);
+    expect((await istek(await oyuncu(), 'post', '/odeme/sonuc', { belirtec: body.odeme_belirteci, basarili: true })).status).toBe(403);
+    expect((await istek(await oyuncu('KATALOG'), 'post', '/odeme/magaza', { kalemler, adres: ADRES })).status).toBe(403);
+    expect(await db.siparis.count()).toBe(0);
   });
 });
 

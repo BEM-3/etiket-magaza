@@ -5,10 +5,13 @@ import { app } from '../src/app.js';
 import { db } from '../src/db.js';
 import { belirtecUret } from '../src/middleware/kimlik.js';
 import { parcaUret } from '../src/modules/depo.js';
+import { sonEpostalar } from '../src/services/eposta.js';
+import { odemeServisi } from '../src/services/odeme.js';
 import { PARAMETRELER } from '../src/services/parametre.js';
 
 export { app, db, request };
 
+export const ADRES = 'Deneme Mah. Test Sok. No: 1, İzmit / Kocaeli';
 export const SIFRE = 'Parola123';
 const HASH = bcrypt.hashSync(SIFRE, 4);
 
@@ -19,6 +22,8 @@ export async function temizle() {
   await db.sistemParametresi.createMany({
     data: Object.entries(PARAMETRELER).map(([kod, p]) => ({ kod, deger: p.deger, aciklama: p.aciklama })),
   });
+  odemeServisi.iadeler.length = 0;
+  sonEpostalar.length = 0;
 }
 
 let no = 0;
