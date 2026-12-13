@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.yerel-db/
+uploads/
+coverage/
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+# Yerel çalışma notları
+/CLAUDE.md
+/CLAUDE.local.md
+/.claude/

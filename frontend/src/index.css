@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-baslik: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --color-kagit: #fafaf7;
+  --color-yuzey: #ffffff;
+  --color-cizgi: #dcdfd8;
+  --color-soluk: #eef0ea;
+  --color-murekkep: #17211c;
+  --color-ikincil: #56615a;
+  --color-dikis: #1f6b4a;
+  --color-dikis-acik: #e3f0e8;
+  --color-uyari: #8a5300;
+  --color-uyari-acik: #fdf1da;
+  --color-hata: #a5281f;
+  --color-hata-acik: #fbe7e4;
+}
+
+@layer base {
+  * { border-color: var(--color-cizgi); }
+  html { scrollbar-gutter: stable; }
+  body { background: var(--color-kagit); color: var(--color-murekkep); font-family: var(--font-sans); }
+  h1, h2, h3 { font-family: var(--font-baslik); letter-spacing: -0.015em; text-wrap: balance; }
+  button, summary, label:has(input[type='radio'], input[type='checkbox']) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-dikis); outline-offset: 2px; }
+  dialog::backdrop { background: rgb(23 33 28 / 0.45); }
+}
+
+@layer base {
+  /* Kaydırılan tablolardaki gizli başlıklar sayfayı genişletmesin (NFR-16). */
+  .overflow-x-auto { position: relative; }
+}
+
+@layer components {
+  /* Etiket dikişi: doğrulanmış her şeyin ortak işareti. */
+  .dikisli { border: 1.5px dashed var(--color-dikis); border-radius: 6px; }
+  .girdi {
+    width: 100%; border: 1px solid #b9c0b8; border-radius: 6px; background: var(--color-yuzey);
+    padding: 0.55rem 0.75rem; min-height: 42px;
+  }
+  .girdi:hover { border-color: var(--color-ikincil); }
+  .girdi:disabled { background: var(--color-soluk); }
+  .girdi[aria-invalid='true'] { border-color: var(--color-hata); }
+  .tablo { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  .tablo th { text-align: left; font-weight: 500; color: var(--color-ikincil); padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--color-cizgi); white-space: nowrap; }
+  .tablo td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--color-cizgi); vertical-align: middle; }
+  .tablo tr:last-child td { border-bottom: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
