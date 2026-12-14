@@ -1,7 +1,9 @@
 // Akış 2 ve 3: satıcı profili, kod doğrulama, ilan, satın alma, teslimat onayı
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DAKIKA, ekle } from '../src/services/zaman.js';
-import { db, GECERLI_IBAN, GECERLI_TC, ilanAc, istek, oyuncu, sahipliParca, satici, temizle, urun } from './yardimci.js';
+import { kargolanmayanlariIptalEt, rezervasyonlariBirak } from '../src/jobs/isler.js';
+import { odemeServisi } from '../src/services/odeme.js';
+import { DAKIKA, ekle, GUN } from '../src/services/zaman.js';
+import { ADRES, db, GECERLI_IBAN, GECERLI_TC, ilanAc, istek, oyuncu, sahipliParca, satici, satinAl, takipNo, temizle, teslimBildir, urun } from './yardimci.js';
 
 beforeEach(temizle);
 
@@ -154,6 +156,18 @@ describe('fiyat aralığı ve ilan (BR-07, BR-19, FR-29–FR-31)', () => {
     const r = await Promise.all([gonder(o.t, 'Temiz'), gonder(o.t, 'Temiz')]);
     expect(r.map((x) => x.status).sort()).toEqual([201, 409]);
   });
+
+  it('FR-32, NFR-12: ilan detayı satıcının yalnızca adını ve soyadının baş harfini gösterir', async () => {
+    const o = await satici();
+    const { body } = await ilanAc(o, (await sahipliParca(o.id)).etiket_kodu, 1800);
+    const r = await istek(null, 'get', `/ilanlar/${body.ilan_id}`);
+    expect(r.body).toMatchObject({ satici: 'Elif S.', satici_satis_sayisi: 0, sahibi_mi: false, durum: { ad: 'Çok iyi' } });
+    expect(r.text).not.toMatch(/Sarı|etiket_kodu|@test\.local|TEST0/);
+    expect((await istek(o, 'get', `/ilanlar/${body.ilan_id}`)).body.sahibi_mi).toBe(true);
+    const liste = await istek(null, 'get', '/vitrin?tur=ikinci_el&durum=COK_IYI');
+    expect(liste.body.kayitlar[0]).toMatchObject({ fiyat: 1800, eski_fiyat: 3000, durum: 'Çok iyi' });
+    expect((await istek(null, 'get', '/vitrin?tur=ikinci_el&durum=IYI')).body.toplam).toBe(0);
+  });
 });
 
 describe('ilan yönetimi (FR-43, BR-20)', () => {
@@ -170,5 +184,123 @@ describe('ilan yönetimi (FR-43, BR-20)', () => {
     await istek(o, 'post', `/ilanlar/${ilan_id}/kaldir`).expect(200);
     expect((await db.urunBirimi.findUniqueOrThrow({ where: { birim_id: p.birim_id } })).birim_durumu).toBe('MUSTERIDE');
     expect((await istek(null, 'get', `/ilanlar/${ilan_id}`)).status).toBe(404);
+  });
+
+  it('başkasının ilanı düzenlenemez; rezerve ilanda fiyat ve kaldırma engellenir', async () => {
+    const [o, baska] = [await satici(), await oyuncu()];
+    const { ilan_id } = (await ilanAc(o, (await sahipliParca(o.id)).etiket_kodu, 1800)).body;
+    expect((await istek(baska, 'patch', `/ilanlar/${ilan_id}/fiyat`, { fiyat: 1700 })).status).toBe(403);
+    expect((await istek(baska, 'post', `/ilanlar/${ilan_id}/kaldir`)).status).toBe(403);
+    await istek(baska, 'post', `/ilanlar/${ilan_id}/satin-al`).expect(201);
+    expect((await istek(o, 'patch', `/ilanlar/${ilan_id}/fiyat`, { fiyat: 1700 })).body.kod).toBe('REZERVE');
+    expect((await istek(o, 'post', `/ilanlar/${ilan_id}/kaldir`)).body.kod).toBe('REZERVE');
+  });
+});
+
+describe('satın alma (FR-21–FR-24, BR-13, BR-22, BR-29, BR-30, NFR-15)', () => {
+  const kur = async (fiyat = 1800) => {
+    const s = await satici();
+    const p = await sahipliParca(s.id, { odenen: 3500, katalog: 3000 });
+    return { s, p, ilan_id: (await ilanAc(s, p.etiket_kodu, fiyat)).body.ilan_id as number };
+  };
+
+  it('TC-08: 1.800 TL satışta komisyon 270 TL, net 1.530 TL; kargo 60 TL ayrı tutulur', async () => {
+    const { ilan_id } = await kur();
+    const siparis_id = await satinAl(await oyuncu(), ilan_id);
+    const o = await db.odeme.findUniqueOrThrow({ where: { siparis_id } });
+    expect([o.tutar, o.kargo_ucreti, o.komisyon_orani, o.komisyon_tutari, o.satici_net].map(Number)).toEqual([1800, 60, 0.15, 270, 1530]);
+    expect(o.odeme_durumu).toBe('EMANETTE');
+    expect((await db.ilan.findUniqueOrThrow({ where: { ilan_id } })).ilan_durumu).toBe('SATILDI');
+  });
+
+  it('BR-13 kademe sınırları', async () => {
+    const { komisyonHesapla } = await import('../src/services/fiyat.js');
+    const { Prisma } = await import('@prisma/client');
+    for (const [f, oran] of [[50, 0.2], [500, 0.2], [500.01, 0.15], [2000, 0.15], [2000.01, 0.12]]) {
+      expect(Number((await komisyonHesapla(new Prisma.Decimal(f))).oran), String(f)).toBe(oran);
+    }
+  });
+
+  it('TC-09: üye kendi ilanını API ile satın alamaz', async () => {
+    const { s, ilan_id } = await kur();
+    const r = await istek(s, 'post', `/ilanlar/${ilan_id}/satin-al`);
+    expect([r.status, r.body.mesaj]).toEqual([403, 'Kendi ilanınızı satın alamazsınız.']);
+    expect((await istek(null, 'post', `/ilanlar/${ilan_id}/satin-al`)).status).toBe(401);
+  });
+
+  it('TC-10: aynı ilana eşzamanlı iki satın almadan yalnızca biri başarılı olur', async () => {
+    const { ilan_id } = await kur();
+    const alicilar = await Promise.all([oyuncu(), oyuncu(), oyuncu()]);
+    const r = await Promise.all(alicilar.map((a) => istek(a, 'post', `/ilanlar/${ilan_id}/satin-al`)));
+    expect(r.map((x) => x.status).sort()).toEqual([201, 409, 409]);
+  });
+
+  it('BR-22: süresi dolan rezervasyon yayına döner; eski oturumla ödeme siparişe dönüşmez ve iade edilir', async () => {
+    const { ilan_id } = await kur();
+    const [a, b] = [await oyuncu(), await oyuncu()];
+    const ilk = await istek(a, 'post', `/ilanlar/${ilan_id}/satin-al`);
+    expect(await rezervasyonlariBirak(ekle(new Date(), 14 * DAKIKA))).toBe(0);
+    expect(await rezervasyonlariBirak(ekle(new Date(), 16 * DAKIKA))).toBe(1);
+    expect((await db.ilan.findUniqueOrThrow({ where: { ilan_id } })).ilan_durumu).toBe('YAYINDA');
+    await istek(b, 'post', `/ilanlar/${ilan_id}/satin-al`).expect(201);
+    const r = await istek(a, 'post', '/odeme/sonuc', { belirtec: ilk.body.odeme_belirteci, basarili: true, adres: ADRES });
+    expect([r.status, r.body.kod]).toEqual([409, 'REZERVASYON_BITTI']);
+    expect(odemeServisi.iadeler).toEqual([expect.objectContaining({ tutar: 1860 })]);
+    expect(await db.siparis.count({ where: { siparis_tipi: 'IKINCI_EL' } })).toBe(0);
+  });
+
+  it('başarısız ödeme ilanı hemen yayına döndürür', async () => {
+    const { ilan_id } = await kur();
+    const a = await oyuncu();
+    const { body } = await istek(a, 'post', `/ilanlar/${ilan_id}/satin-al`);
+    expect((await istek(a, 'post', '/odeme/sonuc', { belirtec: body.odeme_belirteci, basarili: false })).status).toBe(402);
+    expect((await db.ilan.findUniqueOrThrow({ where: { ilan_id } })).ilan_durumu).toBe('YAYINDA');
+  });
+});
+
+describe('satıcı kargosu (FR-33, BR-09)', () => {
+  it('kargo no girilince parça sevkiyata geçer; teslimde sahiplik değişmez; başkası giremez', async () => {
+    const s = await satici();
+    const p = await sahipliParca(s.id);
+    const alici = await oyuncu('UYE', { ad: 'Mert', soyad: 'Aydın' });
+    const id = await satinAl(alici, (await ilanAc(s, p.etiket_kodu, 1800)).body.ilan_id);
+    const panel = (await istek(s, 'get', '/satici/panel')).body;
+    expect(panel.satislar[0]).toMatchObject({ alici: 'Mert A.', teslimat_adresi: ADRES });
+    expect((await istek(alici, 'post', `/satici/siparisler/${id}/kargo`, { takip_no: takipNo() })).status).toBe(403);
+    const no = takipNo();
+    await istek(s, 'post', `/satici/siparisler/${id}/kargo`, { takip_no: no }).expect(200);
+    expect((await istek(s, 'get', '/satici/panel')).body.satislar[0].teslimat_adresi).toBeNull();
+    await teslimBildir(no).expect(200);
+    expect(await db.urunBirimi.findUniqueOrThrow({ where: { birim_id: p.birim_id } })).toMatchObject({ birim_durumu: 'SEVKIYATTA', sahip_id: s.id });
+  });
+
+  it('3 iş günü dolunca sipariş iptal, ödeme iade, ilan yayında ve satıcıya 1 uyarı', async () => {
+    const s = await satici();
+    const p = await sahipliParca(s.id);
+    const { ilan_id } = (await ilanAc(s, p.etiket_kodu, 1800)).body;
+    const siparis_id = await satinAl(await oyuncu(), ilan_id);
+    await db.siparis.update({ where: { siparis_id }, data: { odeme_tarihi: new Date('2026-11-30T09:00:00Z') } });
+    expect(await kargolanmayanlariIptalEt(new Date('2026-12-03T20:00:00Z'))).toBe(0);
+    expect(await kargolanmayanlariIptalEt(new Date('2026-12-03T21:30:00Z'))).toBe(1);
+    expect(await kargolanmayanlariIptalEt(new Date('2026-12-03T21:30:00Z'))).toBe(0);
+    const sp = await db.siparis.findUniqueOrThrow({ where: { siparis_id }, include: { odeme: true } });
+    expect([sp.siparis_durumu, sp.odeme!.odeme_durumu]).toEqual(['IPTAL', 'IADE_EDILDI']);
+    expect((await db.ilan.findUniqueOrThrow({ where: { ilan_id } })).ilan_durumu).toBe('YAYINDA');
+    expect((await db.kullanici.findUniqueOrThrow({ where: { kullanici_id: s.id } })).uyari_sayisi).toBe(1);
+    expect(odemeServisi.iadeler).toEqual([expect.objectContaining({ tutar: 1860 })]);
+  });
+
+  it('BR-17: üçüncü uyarıda hesap askıya alınır ve tüm ilanları kaldırılır', async () => {
+    const s = await satici({ uyari_sayisi: 2 });
+    const [p1, p2] = [await sahipliParca(s.id), await sahipliParca(s.id)];
+    const i1 = (await ilanAc(s, p1.etiket_kodu, 1800)).body.ilan_id;
+    const i2 = (await ilanAc(s, p2.etiket_kodu, 1800)).body.ilan_id;
+    const siparis_id = await satinAl(await oyuncu(), i1);
+    await db.siparis.update({ where: { siparis_id }, data: { odeme_tarihi: ekle(new Date(), -20 * GUN) } });
+    await kargolanmayanlariIptalEt();
+    expect((await db.kullanici.findUniqueOrThrow({ where: { kullanici_id: s.id } })).hesap_durumu).toBe('ASKIDA');
+    const ilanlar = await db.ilan.findMany({ where: { ilan_id: { in: [i1, i2] } } });
+    expect(ilanlar.map((i) => i.ilan_durumu)).toEqual(['KALDIRILDI', 'KALDIRILDI']);
+    expect(await db.urunBirimi.count({ where: { sahip_id: s.id, birim_durumu: 'MUSTERIDE' } })).toBe(2);
   });
 });
