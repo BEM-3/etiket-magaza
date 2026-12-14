@@ -2,7 +2,7 @@
 // aynı anda iki kez çalışması veya bir kayıtta hata alması diğerlerini etkilemez.
 import { db } from '../db.js';
 import { bildir } from '../services/eposta.js';
-import { ilaniYayinaDondur, islemBaslat, kilitle, teslimatiOnayla, uyariYaz } from '../services/islemler.js';
+import { aliciHakliIadesiniTamamla, ilaniYayinaDondur, islemBaslat, kilitle, teslimatiOnayla, uyariYaz } from '../services/islemler.js';
 import { odemeServisi } from '../services/odeme.js';
 import { parametre, resmiTatiller } from '../services/parametre.js';
 import { ekle, GUN, isGunuSonu } from '../services/zaman.js';
@@ -118,6 +118,25 @@ export async function magazaSiparisleriniTamamla(simdi = new Date()) {
   }));
 }
 
+/** BR-14/BR-16: satıcı süresinde kod girmezse ödeme otomatik iade edilir. */
+export async function kodGirilmeyenIadeleriTamamla(simdi = new Date()) {
+  const gun = await parametre('SATICI_KOD_GUN');
+  const kosul = { iade_durumu: 'URUN_YOLDA' as const, urun_teslim_tarihi: { lte: ekle(simdi, -gun * GUN) } };
+  const adaylar = await db.iadeTalebi.findMany({ where: kosul, select: { iade_id: true, siparis_id: true } });
+  return herBiri(adaylar.map((i) => i.iade_id), async (id) => {
+    const { siparis_id } = adaylar.find((i) => i.iade_id === id)!;
+    const r = await islemBaslat(async (tx) => {
+      await kilitle(tx, 'siparis', siparis_id);
+      if (!(await tx.iadeTalebi.count({ where: { ...kosul, iade_id: id } }))) return null;
+      return aliciHakliIadesiniTamamla(tx, id, null);
+    });
+    if (!r) return false;
+    await odemeServisi.iadeEt(r.ref, r.iadeTutari);
+    await bildir(r.siparis.alici_id, `Ödemeniz iade edildi (#${siparis_id})`, 'Satıcı süresinde kod girmediği için ödemeniz otomatik iade edildi.');
+    return true;
+  });
+}
+
 /** Hatırlatma dışındaki tüm işler; sık aralıkla çalışır. */
 export async function siraliIsler(simdi = new Date()) {
   return {
@@ -125,5 +144,6 @@ export async function siraliIsler(simdi = new Date()) {
     iptal: await kargolanmayanlariIptalEt(simdi),
     otomatik_onay: await teslimatlariOtomatikOnayla(simdi),
     magaza_tamamlanan: await magazaSiparisleriniTamamla(simdi),
+    iade_tamamlanan: await kodGirilmeyenIadeleriTamamla(simdi),
   };
 }

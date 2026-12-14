@@ -12,6 +12,7 @@ import { bulunamadi, cakisma, gecersiz } from '../services/hata.js';
 import { islemBaslat, kilitle, teslimatiOnayla } from '../services/islemler.js';
 import { parametre } from '../services/parametre.js';
 import { ekle, GUN } from '../services/zaman.js';
+import { takipNoBosMu, takipNoSemasi } from './kargo.js';
 
 export const siparisYollari = Router();
 siparisYollari.use(requireRole('UYE'));
@@ -193,4 +194,22 @@ siparisYollari.post('/:id/etiket-fotografi', gorselAl(3), async (req, res) => {
     throw e;
   }
   res.status(201).json({ mesaj: 'Etiket fotoğrafı yüklendi.' });
+});
+
+/** BR-14: "alıcı haklı" kararında ürünün satıcıya geri gönderilmesi */
+siparisYollari.post('/:id/iade-kargo', async (req, res) => {
+  const id = idOku(req);
+  const { takip_no } = dogrula(z.object({ takip_no: takipNoSemasi }), req.body);
+  const s = await siparisBul(id);
+  kendiKaydi(req, s.alici_id);
+  await islemBaslat(async (tx) => {
+    await kilitle(tx, 'siparis', id);
+    const iade = await tx.iadeTalebi.findFirst({ where: { siparis_id: id, iade_durumu: 'URUN_YOLDA' } });
+    if (!iade) throw cakisma('Bu sipariş için geri gönderilecek bir ürün yok.');
+    if (iade.iade_kargo_takip_no) throw cakisma('İade kargo takip numarası zaten girildi.');
+    await takipNoBosMu(tx, takip_no);
+    await tx.iadeTalebi.update({ where: { iade_id: iade.iade_id }, data: { iade_kargo_takip_no: takip_no } });
+  });
+  await bildir(s.satici_id!, `Ürün size geri gönderildi (#${id})`, `İade kargo takip numarası: ${takip_no}`);
+  res.json({ mesaj: 'İade kargo takip numarası kaydedildi.' });
 });
