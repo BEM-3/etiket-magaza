@@ -1,5 +1,5 @@
 // W6 — FR-33, FR-39 (BR-14 dalı), FR-42, FR-43
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { SIPARIS_DURUMU, tarihSaat, tl } from '../api/bicim';
 import { api, useVeri } from '../api/istemci';
@@ -15,6 +15,39 @@ type PanelVeri = {
 };
 type Ilan = PanelVeri['ilanlar'][number];
 
+function KargoFormu({ s, bitti }: { s: PanelVeri['satislar'][number]; bitti: () => void }) {
+  const [no, setNo] = useState('');
+  const bildirim = useBildirim();
+  const [mesgul, calistir] = useMesgul();
+  const gonder = (e: FormEvent) => {
+    e.preventDefault();
+    void calistir(async () => {
+      try {
+        bildirim.basari((await api.post(`/satici/siparisler/${s.siparis_id}/kargo`, { takip_no: no })).data.mesaj);
+        bitti();
+      } catch (x) {
+        bildirim.hata(x);
+      }
+    });
+  };
+  return (
+    <li className="py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-60 flex-1">
+          <p className="font-medium">{s.ad} <span className="font-normal text-ikincil">{s.beden} / {s.renk}</span></p>
+          <p className="text-sm text-ikincil">Alıcı: {s.alici}</p>
+          <p className="text-sm text-ikincil">{s.teslimat_adresi}</p>
+          <p className="text-sm text-uyari">Son kargo tarihi: {tarihSaat(s.son_kargo_tarihi)}</p>
+        </div>
+        <form onSubmit={gonder} className="flex flex-wrap gap-2">
+          <input className="girdi w-44!" value={no} onChange={(e) => setNo(e.target.value)} placeholder="Kargo takip no" aria-label={`${s.ad} kargo takip numarası`} />
+          <Buton type="submit" disabled={mesgul || no.trim().length < 6}>Kargoya verdim</Buton>
+        </form>
+      </div>
+    </li>
+  );
+}
+
 export default function SaticiPaneli() {
   const { veri: p, hata, yenile } = useVeri<PanelVeri>('/satici/panel');
   const profil = useVeri<{ tamam: boolean; iban: string | null; tc: string | null; ilan_kilit_bitis: string | null }>('/satici/profil');
@@ -26,6 +59,7 @@ export default function SaticiPaneli() {
   if (hata && !p) return <Hata mesaj={hata} yenile={yenile} />;
   if (!p) return <Yukleniyor />;
 
+  const bekleyen = p.satislar.filter((s) => s.siparis_durumu === 'ODENDI');
   const diger = p.satislar.filter((s) => s.siparis_durumu !== 'ODENDI');
   const yap = (is: () => Promise<{ data: { mesaj: string } }>) => calistir(async () => {
     try {
@@ -46,6 +80,7 @@ export default function SaticiPaneli() {
         { ad: 'Bekleyen hakediş', deger: tl(p.ozet.bekleyen_hakedis) }, { ad: 'Ödenen hakediş', deger: tl(p.ozet.odenen_hakedis) },
       ]} />
       {p.ozet.uyari_sayisi > 0 && <Not>Hesabınızda {p.ozet.uyari_sayisi} uyarı var. Uyarı sınırına ulaşan hesap askıya alınır.</Not>}
+      {bekleyen.length > 0 && <Kutu baslik="Kargolanmayı bekleyen satışlar"><ul className="divide-y">{bekleyen.map((s) => <KargoFormu key={s.siparis_id} s={s} bitti={yenile} />)}</ul></Kutu>}
       <Kutu baslik="Aktif ilanlar">
         {p.ilanlar.length === 0 ? <Bos>Yayında ilanınız yok.</Bos> : (
           <div className="overflow-x-auto">
