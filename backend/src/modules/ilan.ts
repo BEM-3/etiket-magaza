@@ -5,15 +5,16 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { db, type Islem } from '../db.js';
 import { dogrula, idOku, metin, para } from '../middleware/dogrula.js';
-import { kendiKaydi, requireRole } from '../middleware/kimlik.js';
+import { kendiKaydi, kimlikVarsa, requireRole } from '../middleware/kimlik.js';
 import { ortam } from '../ortam.js';
 import { DURUM_TANIMLARI, fiyatAraliklari, komisyonKademeleri, referansFiyat } from '../services/fiyat.js';
 import { gorselAdresi, gorselAl, gorselleriDenetle, gorselleriKaydet, gorselleriSil } from '../services/gorsel.js';
-import { kodBicimiUygun, kodDuzenle } from '../services/guvenlik.js';
+import { gizliAd, kodBicimiUygun, kodDuzenle } from '../services/guvenlik.js';
 import { ApiHatasi, bulunamadi, cakisma, gecersiz, yetkisiz } from '../services/hata.js';
 import { islemBaslat, kilitle } from '../services/islemler.js';
 import { parametre } from '../services/parametre.js';
 import { ekle, GUN, SAAT } from '../services/zaman.js';
+import { ilaniRezerveEt } from './odeme.js';
 
 export const ilanYollari = Router();
 export const gardiropYollari = Router();
@@ -252,6 +253,47 @@ ilanYollari.post('/', requireRole('UYE'), gorselAl(8), async (req, res) => {
     await gorselleriSil(yollar);
     throw e;
   }
+});
+
+// --- İlan detayı (FR-32, NFR-12, BR-30) ---
+
+ilanYollari.get('/:id', kimlikVarsa, async (req, res) => {
+  const i = await db.ilan.findUnique({
+    where: { ilan_id: idOku(req) },
+    include: {
+      satici: { select: { kullanici_id: true, ad: true, soyad: true } },
+      gorseller: { orderBy: { sira: 'asc' } },
+      birim: { select: { varyant: { include: { urun: { include: { kategori: true } } } } } },
+    },
+  });
+  const sahibi = i !== null && req.kullanici?.kullanici_id === i.satici_id;
+  if (!i || (!sahibi && i.ilan_durumu === 'KALDIRILDI')) throw bulunamadi('Bu ilan yayında değil.');
+  const { varyant } = i.birim;
+  const satis = await db.siparis.count({ where: { satici_id: i.satici_id, siparis_durumu: 'TAMAMLANDI' } });
+  res.json({
+    ilan_id: i.ilan_id,
+    ad: varyant.urun.ad,
+    urun_id: varyant.urun.urun_durumu === 'SATISTA' ? varyant.urun.urun_id : null,
+    kategori: varyant.urun.kategori.ad,
+    kumas: varyant.urun.kumas,
+    beden: varyant.beden,
+    renk: varyant.renk,
+    fiyat: i.fiyat,
+    katalog_fiyati: varyant.urun.katalog_fiyati,
+    durum: DURUM_TANIMLARI[i.durum_derecesi],
+    aciklama: i.aciklama,
+    ilan_durumu: i.ilan_durumu,
+    gorseller: i.gorseller.map((g) => gorselAdresi(g.dosya_yolu)),
+    satici: gizliAd(i.satici),
+    satici_satis_sayisi: satis,
+    sahibi_mi: sahibi,
+    kargo_ucreti: await parametre('KARGO_UCRETI_IKINCI_EL'),
+    rezervasyon_dakika: await parametre('REZERVASYON_DAKIKA'),
+  });
+});
+
+ilanYollari.post('/:id/satin-al', requireRole('UYE'), async (req, res) => {
+  res.status(201).json(await ilaniRezerveEt(idOku(req), req.kullanici!.kullanici_id));
 });
 
 // --- İlan yönetimi (FR-43, BR-20) ---
