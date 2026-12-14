@@ -2,12 +2,16 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
-import { dogrula } from '../middleware/dogrula.js';
-import { requireRole } from '../middleware/kimlik.js';
+import { dogrula, idOku } from '../middleware/dogrula.js';
+import { kendiKaydi, requireRole } from '../middleware/kimlik.js';
+import { bildir } from '../services/eposta.js';
 import { DURUM_TANIMLARI, komisyonHesapla } from '../services/fiyat.js';
 import { gizliAd, ibanGecerli, sifrele, sonDort, tcGecerli } from '../services/guvenlik.js';
+import { bulunamadi, cakisma } from '../services/hata.js';
+import { islemBaslat, kilitle } from '../services/islemler.js';
 import { parametre, resmiTatiller } from '../services/parametre.js';
 import { ekle, GUN, isGunuSonu, SAAT } from '../services/zaman.js';
+import { takipNoBosMu, takipNoSemasi } from './kargo.js';
 
 export const saticiYollari = Router();
 saticiYollari.use(requireRole('UYE'));
@@ -118,4 +122,32 @@ saticiYollari.get('/panel', async (req, res) => {
       son_kod_tarihi: i.urun_teslim_tarihi ? ekle(i.urun_teslim_tarihi, kodGun * GUN) : null,
     })),
   });
+});
+
+// --- Kargo (FR-33) ---
+
+saticiYollari.post('/siparisler/:id/kargo', async (req, res) => {
+  const id = idOku(req);
+  const { takip_no } = dogrula(z.object({ takip_no: takipNoSemasi }), req.body);
+  const isGunu = await parametre('SATICI_KARGO_IS_GUNU');
+  const tatiller = await resmiTatiller();
+  const aliciId = await islemBaslat(async (tx) => {
+    await kilitle(tx, 'siparis', id);
+    const s = await tx.siparis.findUnique({ where: { siparis_id: id }, include: { kalemler: true } });
+    if (!s || s.siparis_tipi !== 'IKINCI_EL') throw bulunamadi('Sipariş bulunamadı.');
+    kendiKaydi(req, s.satici_id);
+    if (s.siparis_durumu !== 'ODENDI') throw cakisma('Bu sipariş için kargo bilgisi girilemez.');
+    if (isGunuSonu(s.odeme_tarihi!, isGunu, tatiller) < new Date()) {
+      throw cakisma('Kargoya verme süresi doldu; sipariş iptal edilecek.', 'SURE_DOLDU');
+    }
+    await takipNoBosMu(tx, takip_no);
+    await tx.siparis.update({
+      where: { siparis_id: id },
+      data: { siparis_durumu: 'KARGODA', kargo_takip_no: takip_no, kargo_tarihi: new Date() },
+    });
+    await tx.urunBirimi.update({ where: { birim_id: s.kalemler[0].birim_id! }, data: { birim_durumu: 'SEVKIYATTA' } });
+    return s.alici_id;
+  });
+  await bildir(aliciId, `Siparişiniz kargoda (#${id})`, `Satıcı ürünü kargoya verdi. Takip numarası: ${takip_no}`);
+  res.json({ mesaj: 'Kargo bilgisi kaydedildi.' });
 });
