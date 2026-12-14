@@ -4,6 +4,10 @@ import type { Rol } from './api/istemci';
 import { Korumali } from './auth/oturum';
 import { BagButon, Bos } from './components/arayuz';
 import { Duzen } from './components/Duzen';
+import AdminKullanicilar from './pages/AdminKullanicilar';
+import AdminPanel from './pages/AdminPanel';
+import AdminParametreler from './pages/AdminParametreler';
+import AdminUyusmazliklar from './pages/AdminUyusmazliklar';
 import AnaSayfa from './pages/AnaSayfa';
 import Depo from './pages/Depo';
 import Gardirop from './pages/Gardirop';
@@ -36,6 +40,10 @@ export default function App() {
         <Route path="ilanlarim" element={yalniz('UYE', <SaticiPaneli />)} />
         <Route path="katalog" element={yalniz('KATALOG', <Katalog />)} />
         <Route path="depo" element={yalniz('DEPO', <Depo />)} />
+        <Route path="admin" element={yalniz('ADMIN', <AdminPanel />)} />
+        <Route path="admin/uyusmazliklar" element={yalniz('ADMIN', <AdminUyusmazliklar />)} />
+        <Route path="admin/kullanicilar" element={yalniz('ADMIN', <AdminKullanicilar />)} />
+        <Route path="admin/parametreler" element={yalniz('ADMIN', <AdminParametreler />)} />
         <Route path="*" element={<Bos eylem={<BagButon to="/">Ana sayfaya dön</BagButon>}>Aradığınız sayfa bulunamadı.</Bos>} />
       </Route>
     </Routes>
