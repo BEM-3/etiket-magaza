@@ -20,7 +20,8 @@
     "db:migrate": "npm run db:migrate -w backend",
     "db:seed": "npm run db:seed -w backend",
     "db:kur": "npm run db:kur -w backend",
-    "db:sifirla": "npm run db:sifirla -w backend"
+    "db:sifirla": "npm run db:sifirla -w backend",
+    "isler": "npm run isler -w backend"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

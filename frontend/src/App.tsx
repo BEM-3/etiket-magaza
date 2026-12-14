@@ -6,9 +6,13 @@ import { BagButon, Bos } from './components/arayuz';
 import { Duzen } from './components/Duzen';
 import AnaSayfa from './pages/AnaSayfa';
 import Depo from './pages/Depo';
+import Gardirop from './pages/Gardirop';
 import { Giris, Kayit } from './pages/Kimlik';
+import IlanDetay from './pages/IlanDetay';
+import IlanVer from './pages/IlanVer';
 import Katalog from './pages/Katalog';
 import Odeme from './pages/Odeme';
+import SaticiPaneli from './pages/SaticiPaneli';
 import Sepet from './pages/Sepet';
 import Siparislerim from './pages/Siparislerim';
 import UrunDetay from './pages/UrunDetay';
@@ -21,11 +25,15 @@ export default function App() {
       <Route element={<Duzen />}>
         <Route index element={<AnaSayfa />} />
         <Route path="urun/:id" element={<UrunDetay />} />
+        <Route path="ikinci-el/:id" element={<IlanDetay />} />
         <Route path="giris" element={<Giris />} />
         <Route path="kayit" element={<Kayit />} />
         <Route path="sepet" element={<Sepet />} />
         <Route path="odeme" element={yalniz('UYE', <Odeme />)} />
         <Route path="siparislerim" element={yalniz('UYE', <Siparislerim />)} />
+        <Route path="gardirop" element={yalniz('UYE', <Gardirop />)} />
+        <Route path="ilan-ver" element={yalniz('UYE', <IlanVer />)} />
+        <Route path="ilanlarim" element={yalniz('UYE', <SaticiPaneli />)} />
         <Route path="katalog" element={yalniz('KATALOG', <Katalog />)} />
         <Route path="depo" element={yalniz('DEPO', <Depo />)} />
         <Route path="*" element={<Bos eylem={<BagButon to="/">Ana sayfaya dön</BagButon>}>Aradığınız sayfa bulunamadı.</Bos>} />

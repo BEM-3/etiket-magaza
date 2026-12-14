@@ -4,9 +4,12 @@ import helmet from 'helmet';
 import { GENEL_KLASOR, ortam } from './ortam.js';
 import { hataYakala } from './middleware/dogrula.js';
 import { depoYollari } from './modules/depo.js';
+import { gardiropYollari, ilanYollari } from './modules/ilan.js';
+import { entegrasyonYollari, kargoSimulasyonYollari } from './modules/kargo.js';
 import { katalogYollari } from './modules/katalog.js';
 import { kimlikYollari } from './modules/kimlik.js';
 import { odemeYollari } from './modules/odeme.js';
+import { saticiYollari } from './modules/satici.js';
 import { siparisYollari } from './modules/siparis.js';
 import { vitrinYollari } from './modules/vitrin.js';
 
@@ -22,8 +25,13 @@ app.use('/api/kimlik', kimlikYollari);
 app.use('/api/vitrin', vitrinYollari);
 app.use('/api/katalog', katalogYollari);
 app.use('/api/depo', depoYollari);
+app.use('/api/kargo-simulasyonu', kargoSimulasyonYollari);
+app.use('/api/integrations', entegrasyonYollari);
 app.use('/api/odeme', odemeYollari);
 app.use('/api/siparisler', siparisYollari);
+app.use('/api/gardirop', gardiropYollari);
+app.use('/api/ilanlar', ilanYollari);
+app.use('/api/satici', saticiYollari);
 
 app.use((_req, res) => void res.status(404).json({ mesaj: 'Aradığınız adres bulunamadı.' }));
 app.use(hataYakala);

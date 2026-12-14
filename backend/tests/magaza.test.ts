@@ -1,8 +1,9 @@
 // Akış 1: katalog → stok → sipariş → depo → teslim → gardırop
 import { beforeEach, describe, expect, it } from 'vitest';
+import { magazaSiparisleriniTamamla } from '../src/jobs/isler.js';
 import { odemeServisi } from '../src/services/odeme.js';
 import { ekle, GUN } from '../src/services/zaman.js';
-import { ADRES, app, db, istek, oyuncu, PNG, request, temizle, urun, type Oyuncu } from './yardimci.js';
+import { ADRES, app, db, istek, oyuncu, PNG, request, takipNo, temizle, teslimBildir, urun, type Oyuncu } from './yardimci.js';
 
 beforeEach(temizle);
 
@@ -150,7 +151,7 @@ describe('sepet ve ödeme', () => {
   });
 });
 
-describe('depo (FR-13)', () => {
+describe('depo (FR-13, FR-16–FR-18)', () => {
   it('stok girişi adet kadar benzersiz kod üretir', async () => {
     const depo = await oyuncu('DEPO');
     const { varyant_id } = await urun();
@@ -159,6 +160,110 @@ describe('depo (FR-13)', () => {
     expect(new Set(r.body.kodlar).size).toBe(50);
     expect(await db.urunBirimi.count({ where: { varyant_id, birim_durumu: 'DEPODA', sahip_id: null } })).toBe(50);
     for (const adet of [0, -1, 1.5, 501]) expect((await istek(depo, 'post', '/depo/stok', { varyant_id, adet })).status).toBe(400);
+  });
+
+  it('siparişler en eskiden yeniye listelenir', async () => {
+    const [depo, o] = [await oyuncu('DEPO'), await oyuncu()];
+    const { varyant_id } = await urun({ stok: 5 });
+    const ilk = (await magazaOde(o, [{ varyant_id, adet: 1 }])).body.siparis_id;
+    const ikinci = (await magazaOde(o, [{ varyant_id, adet: 1 }])).body.siparis_id;
+    await db.siparis.update({ where: { siparis_id: ikinci }, data: { odeme_tarihi: ekle(new Date(), -GUN) } });
+    const r = await istek(depo, 'get', '/depo/siparisler');
+    expect(r.body.map((s: { siparis_id: number }) => s.siparis_id)).toEqual([ikinci, ilk]);
+    expect(r.body[0].alici).toBe('Elif S.');
+  });
+
+  it('TC-05: farklı varyantın, kayıtsız veya depoda olmayan parçanın kodu bağlanamaz', async () => {
+    const [depo, o] = [await oyuncu('DEPO'), await oyuncu()];
+    const m = await urun({ stok: 2 });
+    const diger = await urun({ stok: 1, beden: 'S', ad: 'Yün Kazak' });
+    const s = await magazaOde(o, [{ varyant_id: m.varyant_id, adet: 2 }]);
+    const [k1, k2] = await db.siparisKalemi.findMany({ where: { siparis_id: s.body.siparis_id }, orderBy: { kalem_id: 'asc' } });
+    const bagla = (id: number, etiket_kodu: string) => istek(depo, 'post', `/depo/kalemler/${id}/bagla`, { etiket_kodu });
+
+    const yanlis = await bagla(k1.kalem_id, diger.kodlar[0]);
+    expect(yanlis.status).toBe(400);
+    expect(yanlis.body.mesaj).toBe('Yanlış parça: bu kod Yün Kazak (S / Siyah) ürününe ait.');
+    expect((await bagla(k1.kalem_id, 'ZZZZZZZZZZZZ')).body.mesaj).toBe('Bu etiket kodu sistemde kayıtlı değil.');
+    await bagla(k1.kalem_id, m.kodlar[0]).expect(200);
+    expect((await bagla(k2.kalem_id, m.kodlar[0])).status).toBe(409);
+    expect((await db.siparisKalemi.findUniqueOrThrow({ where: { kalem_id: k2.kalem_id } })).birim_id).toBeNull();
+  });
+
+  it('eksik parçayla kargoya verilemez; bağlantı geri alınabilir; kargodan sonra değiştirilemez (BR-28)', async () => {
+    const [depo, o] = [await oyuncu('DEPO'), await oyuncu()];
+    const m = await urun({ stok: 2 });
+    const { siparis_id } = (await magazaOde(o, [{ varyant_id: m.varyant_id, adet: 2 }])).body;
+    const [k1, k2] = await db.siparisKalemi.findMany({ where: { siparis_id }, orderBy: { kalem_id: 'asc' } });
+    const bagla = (id: number, etiket_kodu: string) => istek(depo, 'post', `/depo/kalemler/${id}/bagla`, { etiket_kodu });
+    const kargo = (no: string) => istek(depo, 'post', `/depo/siparisler/${siparis_id}/kargo`, { takip_no: no });
+    await bagla(k1.kalem_id, m.kodlar[0]).expect(200);
+    expect((await kargo(takipNo())).body.mesaj).toBe('Önce 1 ürüne parça bağlayın.');
+    await istek(depo, 'delete', `/depo/kalemler/${k1.kalem_id}/bagla`).expect(200);
+    expect((await db.urunBirimi.findUniqueOrThrow({ where: { etiket_kodu: m.kodlar[0] } })).birim_durumu).toBe('DEPODA');
+    await bagla(k1.kalem_id, m.kodlar[0]).expect(200);
+    await bagla(k2.kalem_id, m.kodlar[1]).expect(200);
+    await kargo(takipNo()).expect(200);
+    expect((await istek(depo, 'delete', `/depo/kalemler/${k1.kalem_id}/bagla`)).status).toBe(409);
+  });
+});
+
+describe('teslim ve gardırop (FR-18, FR-26, NFR-24)', () => {
+  async function kargodaSiparis() {
+    const [depo, o] = [await oyuncu('DEPO'), await oyuncu()];
+    const m = await urun({ stok: 1 });
+    const { siparis_id } = (await magazaOde(o, [{ varyant_id: m.varyant_id, adet: 1 }])).body;
+    const k = await db.siparisKalemi.findFirstOrThrow({ where: { siparis_id } });
+    await istek(depo, 'post', `/depo/kalemler/${k.kalem_id}/bagla`, { etiket_kodu: m.kodlar[0] }).expect(200);
+    const no = takipNo();
+    await istek(depo, 'post', `/depo/siparisler/${siparis_id}/kargo`, { takip_no: no }).expect(200);
+    return { o, depo, siparis_id, kod: m.kodlar[0], no };
+  }
+
+  it('teslim bildirimi sahipliği aktarır; tekrarı etkisizdir; yanlış anahtar reddedilir', async () => {
+    const { o, siparis_id, kod, no } = await kargodaSiparis();
+    expect((await teslimBildir(no, {}, 'yanlis-anahtar')).status).toBe(401);
+    expect((await teslimBildir('YOK-000000')).status).toBe(404);
+    expect((await teslimBildir(no, { teslim_tarihi: ekle(new Date(), GUN) })).status).toBe(400);
+    expect((await teslimBildir(no, { teslim_tarihi: ekle(new Date(), -GUN) })).status).toBe(400);
+    await teslimBildir(no).expect(200);
+    const s = await db.siparis.findUniqueOrThrow({ where: { siparis_id } });
+    expect(s.siparis_durumu).toBe('TESLIM_EDILDI');
+    await teslimBildir(no).expect(200);
+    expect((await db.siparis.findUniqueOrThrow({ where: { siparis_id } })).teslim_tarihi).toEqual(s.teslim_tarihi);
+    expect(await db.urunBirimi.findUniqueOrThrow({ where: { etiket_kodu: kod } })).toMatchObject({ birim_durumu: 'MUSTERIDE', sahip_id: o.id });
+  });
+
+  it('TC-13: gardırop ve sipariş yanıtlarında etiket kodu yoktur', async () => {
+    const { o, depo, kod, no } = await kargodaSiparis();
+    await istek(depo, 'post', '/kargo-simulasyonu/teslim', { takip_no: no }).expect(200);
+    const g = await istek(o, 'get', '/gardirop');
+    expect(g.body).toHaveLength(1);
+    expect(g.body[0]).toMatchObject({ ad: 'Klasik Trençkot', birim_durumu: 'MUSTERIDE', alis_fiyati: 1000 });
+    const s = await istek(o, 'get', '/siparisler');
+    for (const r of [g, s]) {
+      expect(r.text).not.toContain(kod);
+      expect(r.text).not.toContain('etiket_kodu');
+    }
+  });
+
+  it('aynı kargo takip numarası ikinci gönderide kullanılamaz', async () => {
+    const { no } = await kargodaSiparis();
+    const [depo, o] = [await oyuncu('DEPO'), await oyuncu()];
+    const m = await urun({ stok: 1 });
+    const { siparis_id } = (await magazaOde(o, [{ varyant_id: m.varyant_id, adet: 1 }])).body;
+    const k = await db.siparisKalemi.findFirstOrThrow({ where: { siparis_id } });
+    await istek(depo, 'post', `/depo/kalemler/${k.kalem_id}/bagla`, { etiket_kodu: m.kodlar[0] }).expect(200);
+    expect((await istek(depo, 'post', `/depo/siparisler/${siparis_id}/kargo`, { takip_no: no })).status).toBe(409);
+  });
+
+  it('cayma süresi dolan mağaza siparişi tamamlanır', async () => {
+    const { siparis_id, no } = await kargodaSiparis();
+    await teslimBildir(no);
+    expect(await magazaSiparisleriniTamamla(ekle(new Date(), 13 * GUN))).toBe(0);
+    expect(await magazaSiparisleriniTamamla(ekle(new Date(), 15 * GUN))).toBe(1);
+    const s = await db.siparis.findUniqueOrThrow({ where: { siparis_id }, include: { odeme: true } });
+    expect([s.siparis_durumu, s.odeme!.odeme_durumu]).toEqual(['TAMAMLANDI', 'SERBEST']);
   });
 });
 
