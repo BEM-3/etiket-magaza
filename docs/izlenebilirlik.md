@@ -31,9 +31,9 @@ Kısaltmalar aktarılacak test dosyalarıdır: B = birim, K = kimlik, M = magaza
 | FR-29–FR-31, BR-07, BR-19 | PROJ-22 | | TC-07 (İ) | Yapıldı (S-04) |
 | FR-32, NFR-12 | PROJ-23 | | İ | Yapıldı |
 | FR-33, BR-09 | PROJ-25 | | İ, B | Yapıldı (S-08) |
-| FR-34, FR-35, BR-10, BR-18 | PROJ-26 | | TC-11 (İ) | Yerelde hazır |
-| BR-11 | PROJ-26 | | TC-12 (İ) | Yerelde hazır (S-16) |
-| FR-36, BR-12 | PROJ-26 | | İ | Yerelde hazır (S-06) |
+| FR-34, FR-35, BR-10, BR-18 | PROJ-26 | | TC-11 (İ) | Yapıldı |
+| BR-11 | PROJ-26 | | TC-12 (İ) | Yapıldı (S-16) |
+| FR-36, BR-12 | PROJ-26 | | İ | Yapıldı (S-06) |
 | FR-38, BR-15 | – | | – | Ertelendi |
 | FR-39, BR-16 | PROJ-29 | | A | Yerelde hazır, kısmi: yalnızca BR-14 dalı |
 | FR-40, BR-14, NFR-14 | PROJ-29 | | A | Yerelde hazır (S-10, S-15) |

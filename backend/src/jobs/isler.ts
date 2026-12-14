@@ -2,7 +2,7 @@
 // aynı anda iki kez çalışması veya bir kayıtta hata alması diğerlerini etkilemez.
 import { db } from '../db.js';
 import { bildir } from '../services/eposta.js';
-import { ilaniYayinaDondur, islemBaslat, kilitle, uyariYaz } from '../services/islemler.js';
+import { ilaniYayinaDondur, islemBaslat, kilitle, teslimatiOnayla, uyariYaz } from '../services/islemler.js';
 import { odemeServisi } from '../services/odeme.js';
 import { parametre, resmiTatiller } from '../services/parametre.js';
 import { ekle, GUN, isGunuSonu } from '../services/zaman.js';
@@ -59,6 +59,48 @@ export async function kargolanmayanlariIptalEt(simdi = new Date()) {
   });
 }
 
+const otomatikOnaylanabilir = {
+  siparis_tipi: 'IKINCI_EL' as const,
+  siparis_durumu: 'TESLIM_EDILDI' as const,
+  // FR-36: iade talebi veya uyuşmazlığı olan siparişte otomatik onay uygulanmaz (bkz. acik-sorular.md S-06).
+  iadeler: { none: { iade_durumu: { in: ['ADMIN_INCELEMESINDE' as const, 'URUN_YOLDA' as const] } } },
+};
+
+/** BR-12: süresi dolan teslimat otomatik onaylanır. */
+export async function teslimatlariOtomatikOnayla(simdi = new Date()) {
+  const gun = await parametre('TESLIM_ONAY_GUN');
+  const kosul = { ...otomatikOnaylanabilir, teslim_tarihi: { lte: ekle(simdi, -gun * GUN) } };
+  const adaylar = await db.siparis.findMany({ where: kosul, select: { siparis_id: true } });
+  return herBiri(adaylar.map((s) => s.siparis_id), async (id) => {
+    const s = await islemBaslat(async (tx) => {
+      await kilitle(tx, 'siparis', id);
+      if (!(await tx.siparis.count({ where: { ...kosul, siparis_id: id } }))) return null;
+      return teslimatiOnayla(tx, id, simdi);
+    });
+    if (!s) return false;
+    await bildir(s.alici_id, `Teslimat otomatik onaylandı (#${id})`, 'Süre içinde kod girilmediği için teslimat otomatik onaylandı.');
+    await bildir(s.satici_id!, `Teslimat onaylandı (#${id})`, 'Teslimat otomatik onaylandı. Hakedişiniz serbest bırakıldı.');
+    return true;
+  });
+}
+
+/**
+ * FR-36: otomatik onaydan önce hatırlatma. Günde bir kez çalışır ve yalnızca
+ * son 24 saatte hatırlatma eşiğini geçen siparişleri seçer; böylece her siparişe bir kez gider.
+ */
+export async function hatirlatmaGonder(simdi = new Date()) {
+  const [onay, once] = [await parametre('TESLIM_ONAY_GUN'), await parametre('HATIRLATMA_GUN')];
+  const esik = ekle(simdi, -(onay - once) * GUN);
+  const siparisler = await db.siparis.findMany({
+    where: { ...otomatikOnaylanabilir, teslim_tarihi: { lte: esik, gt: ekle(esik, -GUN) } },
+    select: { siparis_id: true, alici_id: true },
+  });
+  for (const s of siparisler) {
+    await bildir(s.alici_id, `Teslimatı onaylamayı unutmayın (#${s.siparis_id})`, `${once} gün içinde etiket kodunu girmezseniz teslimat otomatik onaylanacak.`);
+  }
+  return siparisler.length;
+}
+
 /**
  * SRS Bölüm 7: mağaza siparişi cayma süresi iadesiz dolunca tamamlanır.
  * VARSAYIM: mağaza ödemesi de bu anda SERBEST olur (acik-sorular.md S-05).
@@ -81,6 +123,7 @@ export async function siraliIsler(simdi = new Date()) {
   return {
     rezervasyon: await rezervasyonlariBirak(simdi),
     iptal: await kargolanmayanlariIptalEt(simdi),
+    otomatik_onay: await teslimatlariOtomatikOnayla(simdi),
     magaza_tamamlanan: await magazaSiparisleriniTamamla(simdi),
   };
 }

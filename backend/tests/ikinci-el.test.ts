@@ -1,9 +1,12 @@
 // Akış 2 ve 3: satıcı profili, kod doğrulama, ilan, satın alma, teslimat onayı
 import { beforeEach, describe, expect, it } from 'vitest';
-import { kargolanmayanlariIptalEt, rezervasyonlariBirak } from '../src/jobs/isler.js';
+import { hatirlatmaGonder, kargolanmayanlariIptalEt, rezervasyonlariBirak, teslimatlariOtomatikOnayla } from '../src/jobs/isler.js';
+import { sonEpostalar } from '../src/services/eposta.js';
 import { odemeServisi } from '../src/services/odeme.js';
 import { DAKIKA, ekle, GUN } from '../src/services/zaman.js';
-import { ADRES, db, GECERLI_IBAN, GECERLI_TC, ilanAc, istek, oyuncu, sahipliParca, satici, satinAl, takipNo, temizle, teslimBildir, urun } from './yardimci.js';
+import {
+  ADRES, db, GECERLI_IBAN, GECERLI_TC, ilanAc, istek, oyuncu, sahipliParca, satici, satinAl, takipNo, temizle, teslimBildir, teslimEdilmisIkinciEl, urun,
+} from './yardimci.js';
 
 beforeEach(temizle);
 
@@ -256,6 +259,15 @@ describe('satın alma (FR-21–FR-24, BR-13, BR-22, BR-29, BR-30, NFR-15)', () =
     expect((await istek(a, 'post', '/odeme/sonuc', { belirtec: body.odeme_belirteci, basarili: false })).status).toBe(402);
     expect((await db.ilan.findUniqueOrThrow({ where: { ilan_id } })).ilan_durumu).toBe('YAYINDA');
   });
+
+  it('ikinci elden alınan parçada referans fiyat, ikinci el satış fiyatına düşer (BR-07, BR-18)', async () => {
+    const { satici: s, alici, parca, siparisId } = await teslimEdilmisIkinciEl(1800);
+    await istek(alici, 'post', `/siparisler/${siparisId}/teslimat-onayi`, { etiket_kodu: parca.etiket_kodu }).expect(200);
+    await istek(alici, 'put', '/satici/profil', { iban: GECERLI_IBAN, tc: GECERLI_TC }).expect(200);
+    const r = await kodDogrula(alici, parca.etiket_kodu);
+    expect(r.body.referans_fiyat).toBe(1800);
+    expect((await kodDogrula(s, parca.etiket_kodu)).body.kod).toBe('KOD_HATALI');
+  });
 });
 
 describe('satıcı kargosu (FR-33, BR-09)', () => {
@@ -302,5 +314,73 @@ describe('satıcı kargosu (FR-33, BR-09)', () => {
     const ilanlar = await db.ilan.findMany({ where: { ilan_id: { in: [i1, i2] } } });
     expect(ilanlar.map((i) => i.ilan_durumu)).toEqual(['KALDIRILDI', 'KALDIRILDI']);
     expect(await db.urunBirimi.count({ where: { sahip_id: s.id, birim_durumu: 'MUSTERIDE' } })).toBe(2);
+  });
+});
+
+describe('teslimat onayı (FR-34–FR-36, BR-10–BR-12)', () => {
+  const dene = (d: Awaited<ReturnType<typeof teslimEdilmisIkinciEl>>, kod: string) =>
+    istek(d.alici, 'post', `/siparisler/${d.siparisId}/teslimat-onayi`, { etiket_kodu: kod });
+
+  it('TC-11: doğru kodda ödeme SERBEST, sahiplik alıcıda; tekrar onaylanamaz', async () => {
+    const d = await teslimEdilmisIkinciEl();
+    expect((await dene(d, d.parca.etiket_kodu.toLowerCase().replace(/(.{4})/g, '$1-'))).status).toBe(200);
+    const s = await db.siparis.findUniqueOrThrow({ where: { siparis_id: d.siparisId }, include: { odeme: true } });
+    expect([s.siparis_durumu, s.odeme!.odeme_durumu]).toEqual(['TAMAMLANDI', 'SERBEST']);
+    expect(await db.urunBirimi.findUniqueOrThrow({ where: { birim_id: d.parca.birim_id } })).toMatchObject({ sahip_id: d.alici.id, birim_durumu: 'MUSTERIDE' });
+    expect((await istek(d.alici, 'get', '/gardirop')).body).toHaveLength(1);
+    expect((await istek(d.satici, 'get', '/gardirop')).body).toHaveLength(0);
+    expect((await dene(d, d.parca.etiket_kodu)).status).toBe(409);
+    expect((await istek(d.satici, 'get', '/satici/panel')).body.ozet).toMatchObject({ tamamlanan_satis: 1, bekleyen_hakedis: 1530 });
+  });
+
+  it('TC-12: 3 hatalı kodda uyuşmazlık açılır, üç kod saklanır, ödeme emanette kalır', async () => {
+    const d = await teslimEdilmisIkinciEl();
+    expect((await dene(d, 'YANLISKOD001')).body).toMatchObject({ kod: 'KOD_ESLESMEDI', kalan: 2 });
+    expect((await dene(d, 'YANLISKOD002')).body.kalan).toBe(1);
+    expect((await istek(d.alici, 'get', '/siparisler')).body[0].uyusmazlik).toBeNull();
+    expect((await dene(d, 'YANLISKOD003')).body.kod).toBe('KOD_UYUSMAZLIGI');
+    const i = await db.iadeTalebi.findFirstOrThrow();
+    expect(i).toMatchObject({ iade_tipi: 'KOD_UYUSMAZLIGI', iade_durumu: 'ADMIN_INCELEMESINDE', girilen_kodlar: 'YANLISKOD001,YANLISKOD002,YANLISKOD003' });
+    expect((await db.odeme.findUniqueOrThrow({ where: { siparis_id: d.siparisId } })).odeme_durumu).toBe('EMANETTE');
+    expect((await dene(d, d.parca.etiket_kodu)).status).toBe(409);
+    // Uyuşmazlık sürerken otomatik onay işlemez.
+    expect(await teslimatlariOtomatikOnayla(ekle(new Date(), 30 * GUN))).toBe(0);
+  });
+
+  it('eşzamanlı hatalı denemeler hakkı aşamaz ve tek kayıt açar', async () => {
+    const d = await teslimEdilmisIkinciEl();
+    await Promise.all(Array.from({ length: 6 }, (_, i) => dene(d, `YANLISKOD00${i}`)));
+    expect((await db.siparis.findUniqueOrThrow({ where: { siparis_id: d.siparisId } })).kod_deneme_sayisi).toBe(3);
+    const kayitlar = await db.iadeTalebi.findMany();
+    expect(kayitlar).toHaveLength(1);
+    expect(kayitlar[0].girilen_kodlar!.split(',')).toHaveLength(3);
+  });
+
+  it('bir hatalı denemeden sonra doğru kod uyuşmazlık doğurmaz', async () => {
+    const d = await teslimEdilmisIkinciEl();
+    await dene(d, 'YANLISKOD001');
+    expect((await dene(d, d.parca.etiket_kodu)).status).toBe(200);
+    expect((await istek(d.alici, 'get', '/siparisler')).body[0].uyusmazlik).toBeNull();
+  });
+
+  it('başkasının siparişi onaylanamaz; teslim edilmeden kod girilemez', async () => {
+    const d = await teslimEdilmisIkinciEl();
+    expect((await istek(await oyuncu(), 'post', `/siparisler/${d.siparisId}/teslimat-onayi`, { etiket_kodu: d.parca.etiket_kodu })).status).toBe(403);
+    await db.siparis.update({ where: { siparis_id: d.siparisId }, data: { siparis_durumu: 'KARGODA' } });
+    expect((await dene(d, d.parca.etiket_kodu)).status).toBe(409);
+  });
+
+  it('BR-12: 5. günde bir kez hatırlatma, 7. günde otomatik onay', async () => {
+    const d = await teslimEdilmisIkinciEl();
+    const t = (g: number) => ekle(new Date(), g * GUN);
+    sonEpostalar.length = 0;
+    expect(await hatirlatmaGonder(t(4))).toBe(0);
+    expect(await hatirlatmaGonder(t(5.2))).toBe(1);
+    expect(await hatirlatmaGonder(t(6.2))).toBe(0);
+    expect(sonEpostalar[0].metin).toContain('2 gün içinde');
+    expect(await teslimatlariOtomatikOnayla(t(6.9))).toBe(0);
+    expect(await teslimatlariOtomatikOnayla(t(7.1))).toBe(1);
+    const s = await db.siparis.findUniqueOrThrow({ where: { siparis_id: d.siparisId }, include: { odeme: true } });
+    expect([s.siparis_durumu, s.odeme!.odeme_durumu]).toEqual(['TAMAMLANDI', 'SERBEST']);
   });
 });

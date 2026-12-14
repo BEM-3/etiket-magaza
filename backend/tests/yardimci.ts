@@ -114,3 +114,16 @@ export const takipNo = () => `TKP-${String(++takip).padStart(6, '0')}`;
 
 export const teslimBildir = (takip_no: string, ek: object = {}, anahtar = 'test-kargo-anahtari') =>
   request(app).post('/api/integrations/cargo/delivered').set('x-kargo-anahtari', anahtar).send({ takip_no, ...ek });
+
+/** Teslim edilmiş, kod bekleyen ikinci el siparişi. */
+export async function teslimEdilmisIkinciEl(fiyat = 1800) {
+  const s = await satici();
+  const alici = await oyuncu('UYE', { ad: 'Mert', soyad: 'Aydın' });
+  const parca = await sahipliParca(s.id, { odenen: 3500, katalog: 3000 });
+  const ilan = await ilanAc(s, parca.etiket_kodu, fiyat);
+  const siparisId = await satinAl(alici, ilan.body.ilan_id);
+  const no1 = takipNo();
+  await istek(s, 'post', `/satici/siparisler/${siparisId}/kargo`, { takip_no: no1 }).expect(200);
+  await teslimBildir(no1).expect(200);
+  return { satici: s, alici, parca, ilanId: ilan.body.ilan_id as number, siparisId };
+}
