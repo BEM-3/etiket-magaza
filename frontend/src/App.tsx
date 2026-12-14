@@ -8,6 +8,7 @@ import AnaSayfa from './pages/AnaSayfa';
 import Depo from './pages/Depo';
 import Gardirop from './pages/Gardirop';
 import { Giris, Kayit } from './pages/Kimlik';
+import IlanDetay from './pages/IlanDetay';
 import IlanVer from './pages/IlanVer';
 import Katalog from './pages/Katalog';
 import Odeme from './pages/Odeme';
@@ -24,6 +25,7 @@ export default function App() {
       <Route element={<Duzen />}>
         <Route index element={<AnaSayfa />} />
         <Route path="urun/:id" element={<UrunDetay />} />
+        <Route path="ikinci-el/:id" element={<IlanDetay />} />
         <Route path="giris" element={<Giris />} />
         <Route path="kayit" element={<Kayit />} />
         <Route path="sepet" element={<Sepet />} />

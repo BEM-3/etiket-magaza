@@ -101,6 +101,14 @@ export async function ilanAc(o: Oyuncu, etiket_kodu: string, fiyat: number, duru
   return r;
 }
 
+/** Satın al → öde; siparis_id döner. */
+export async function satinAl(alici: Oyuncu, ilanId: number): Promise<number> {
+  const r = await istek(alici, 'post', `/ilanlar/${ilanId}/satin-al`);
+  const s = await istek(alici, 'post', '/odeme/sonuc', { belirtec: r.body.odeme_belirteci, basarili: true, adres: ADRES });
+  if (s.status !== 201) throw new Error(JSON.stringify(s.body));
+  return s.body.siparis_id;
+}
+
 let takip = 0;
 export const takipNo = () => `TKP-${String(++takip).padStart(6, '0')}`;
 

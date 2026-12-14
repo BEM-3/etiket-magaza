@@ -8,7 +8,7 @@ import { requireRole } from '../middleware/kimlik.js';
 import { bildir } from '../services/eposta.js';
 import { guncelFiyat, komisyonHesapla, magazaKargo } from '../services/fiyat.js';
 import { gorselAdresi } from '../services/gorsel.js';
-import { ApiHatasi, cakisma, yetkisiz } from '../services/hata.js';
+import { ApiHatasi, bulunamadi, cakisma, gecersiz, yetkisiz } from '../services/hata.js';
 import { ilaniYayinaDondur, islemBaslat, kilitle, satilabilirStok } from '../services/islemler.js';
 import { odemeServisi, type IkinciElOturumu, type MagazaOturumu } from '../services/odeme.js';
 import { parametre, resmiTatiller } from '../services/parametre.js';
@@ -248,3 +248,37 @@ odemeYollari.post('/sonuc', async (req, res) => {
   }
   res.status(201).json({ siparis_id: siparis.siparis_id });
 });
+
+/** FR-21, BR-22: ilanı süreli rezerve eder ve ödeme oturumu açar. */
+export async function ilaniRezerveEt(ilanId: number, aliciId: number) {
+  const dakika = await parametre('REZERVASYON_DAKIKA');
+  return islemBaslat(async (tx) => {
+    await kilitle(tx, 'ilan', ilanId);
+    const ilan = await tx.ilan.findUnique({ where: { ilan_id: ilanId } });
+    if (!ilan) throw bulunamadi('İlan bulunamadı.');
+    if (ilan.satici_id === aliciId) throw yetkisiz('Kendi ilanınızı satın alamazsınız.', 'KENDI_ILANI');
+    const simdi = new Date();
+    const rezervasyonBitmis = ilan.ilan_durumu === 'REZERVE' && ilan.rezerve_bitis !== null && ilan.rezerve_bitis <= simdi;
+    if (ilan.ilan_durumu !== 'YAYINDA' && !rezervasyonBitmis) {
+      throw cakisma(
+        ilan.ilan_durumu === 'REZERVE' ? 'Bu ilan şu anda başka bir ödeme için ayrılmış. Kısa süre sonra tekrar deneyin.' : 'Bu ilan satın alınamaz.',
+        'ILAN_UYGUN_DEGIL',
+      );
+    }
+    if (rezervasyonBitmis) {
+      const satici = await tx.kullanici.findUniqueOrThrow({ where: { kullanici_id: ilan.satici_id }, select: { hesap_durumu: true } });
+      if (satici.hesap_durumu !== 'AKTIF') throw gecersiz('Bu ilan satın alınamaz.', 'ILAN_UYGUN_DEGIL');
+    }
+    const bitis = new Date(simdi.getTime() + dakika * 60_000);
+    await tx.ilan.update({ where: { ilan_id: ilanId }, data: { ilan_durumu: 'REZERVE', rezerve_bitis: bitis } });
+    const oturum: IkinciElOturumu = {
+      tip: 'IKINCI_EL',
+      alici_id: aliciId,
+      ilan_id: ilanId,
+      rezerve_bitis: bitis.toISOString(),
+      tutar: ilan.fiyat.toNumber(),
+      kargo: await parametre('KARGO_UCRETI_IKINCI_EL', tx),
+    };
+    return { odeme_belirteci: odemeServisi.oturumAc(oturum, dakika * 60), rezerve_bitis: bitis };
+  });
+}

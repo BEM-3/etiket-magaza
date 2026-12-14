@@ -1,9 +1,11 @@
 // Zamanlanmış işler. Her iş, kayıtları tek tek kilitleyip koşulu yeniden kontrol eder;
 // aynı anda iki kez çalışması veya bir kayıtta hata alması diğerlerini etkilemez.
 import { db } from '../db.js';
-import { islemBaslat, kilitle } from '../services/islemler.js';
-import { parametre } from '../services/parametre.js';
-import { ekle, GUN } from '../services/zaman.js';
+import { bildir } from '../services/eposta.js';
+import { ilaniYayinaDondur, islemBaslat, kilitle, uyariYaz } from '../services/islemler.js';
+import { odemeServisi } from '../services/odeme.js';
+import { parametre, resmiTatiller } from '../services/parametre.js';
+import { ekle, GUN, isGunuSonu } from '../services/zaman.js';
 
 async function herBiri(idler: number[], is: (id: number) => Promise<boolean>): Promise<number> {
   let n = 0;
@@ -15,6 +17,46 @@ async function herBiri(idler: number[], is: (id: number) => Promise<boolean>): P
     }
   }
   return n;
+}
+
+/** BR-22: süresi dolan rezervasyon yayına döner. */
+export async function rezervasyonlariBirak(simdi = new Date()) {
+  const ilanlar = await db.ilan.findMany({ where: { ilan_durumu: 'REZERVE', rezerve_bitis: { lte: simdi } }, select: { ilan_id: true } });
+  return herBiri(ilanlar.map((i) => i.ilan_id), (id) => islemBaslat(async (tx) => {
+    await kilitle(tx, 'ilan', id);
+    const i = await tx.ilan.findUniqueOrThrow({ where: { ilan_id: id } });
+    if (i.ilan_durumu !== 'REZERVE' || !i.rezerve_bitis || i.rezerve_bitis > simdi) return false;
+    await ilaniYayinaDondur(tx, id);
+    return true;
+  }));
+}
+
+/** BR-09: süresinde kargolanmayan ikinci el siparişi iptal edilir. */
+export async function kargolanmayanlariIptalEt(simdi = new Date()) {
+  const [isGunu, tatiller] = [await parametre('SATICI_KARGO_IS_GUNU'), await resmiTatiller()];
+  const adaylar = await db.siparis.findMany({
+    where: { siparis_tipi: 'IKINCI_EL', siparis_durumu: 'ODENDI' },
+    select: { siparis_id: true, odeme_tarihi: true },
+  });
+  const gecen = adaylar.filter((s) => isGunuSonu(s.odeme_tarihi!, isGunu, tatiller) < simdi);
+  return herBiri(gecen.map((s) => s.siparis_id), async (id) => {
+    const s = await islemBaslat(async (tx) => {
+      await kilitle(tx, 'siparis', id);
+      const siparis = await tx.siparis.findUniqueOrThrow({ where: { siparis_id: id }, include: { kalemler: true, odeme: true } });
+      if (siparis.siparis_durumu !== 'ODENDI') return null;
+      await tx.siparis.update({ where: { siparis_id: id }, data: { siparis_durumu: 'IPTAL' } });
+      await tx.odeme.update({ where: { siparis_id: id }, data: { odeme_durumu: 'IADE_EDILDI' } });
+      // Önce ilan yayına döner, sonra uyarı yazılır: uyarı askıya yol açarsa ilan da kaldırılır (BR-17).
+      await ilaniYayinaDondur(tx, siparis.kalemler[0].ilan_id!);
+      await uyariYaz(tx, siparis.satici_id!);
+      return siparis;
+    });
+    if (!s) return false;
+    await odemeServisi.iadeEt(s.odeme!.odeme_servis_ref, s.odeme!.tutar.add(s.odeme!.kargo_ucreti).toNumber());
+    await bildir(s.alici_id, `Siparişiniz iptal edildi (#${id})`, 'Satıcı ürünü süresinde kargoya vermedi. Ödemeniz iade edildi.');
+    await bildir(s.satici_id!, `Satışınız iptal edildi (#${id})`, 'Ürünü süresinde kargoya vermediğiniz için sipariş iptal edildi ve hesabınıza 1 uyarı yazıldı.');
+    return true;
+  });
 }
 
 /**
@@ -37,6 +79,8 @@ export async function magazaSiparisleriniTamamla(simdi = new Date()) {
 /** Hatırlatma dışındaki tüm işler; sık aralıkla çalışır. */
 export async function siraliIsler(simdi = new Date()) {
   return {
+    rezervasyon: await rezervasyonlariBirak(simdi),
+    iptal: await kargolanmayanlariIptalEt(simdi),
     magaza_tamamlanan: await magazaSiparisleriniTamamla(simdi),
   };
 }
