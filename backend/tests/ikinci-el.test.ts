@@ -335,14 +335,17 @@ describe('teslimat onayı (FR-34–FR-36, BR-10–BR-12)', () => {
 
   it('TC-12: 3 hatalı kodda uyuşmazlık açılır, üç kod saklanır, ödeme emanette kalır', async () => {
     const d = await teslimEdilmisIkinciEl();
+    const admin = await oyuncu('ADMIN');
     expect((await dene(d, 'YANLISKOD001')).body).toMatchObject({ kod: 'KOD_ESLESMEDI', kalan: 2 });
     expect((await dene(d, 'YANLISKOD002')).body.kalan).toBe(1);
+    expect((await istek(admin, 'get', '/admin/uyusmazliklar')).body).toHaveLength(0);
     expect((await istek(d.alici, 'get', '/siparisler')).body[0].uyusmazlik).toBeNull();
     expect((await dene(d, 'YANLISKOD003')).body.kod).toBe('KOD_UYUSMAZLIGI');
     const i = await db.iadeTalebi.findFirstOrThrow();
     expect(i).toMatchObject({ iade_tipi: 'KOD_UYUSMAZLIGI', iade_durumu: 'ADMIN_INCELEMESINDE', girilen_kodlar: 'YANLISKOD001,YANLISKOD002,YANLISKOD003' });
     expect((await db.odeme.findUniqueOrThrow({ where: { siparis_id: d.siparisId } })).odeme_durumu).toBe('EMANETTE');
     expect((await dene(d, d.parca.etiket_kodu)).status).toBe(409);
+    expect((await istek(admin, 'get', '/admin/uyusmazliklar')).body).toHaveLength(1);
     // Uyuşmazlık sürerken otomatik onay işlemez.
     expect(await teslimatlariOtomatikOnayla(ekle(new Date(), 30 * GUN))).toBe(0);
   });
@@ -361,6 +364,7 @@ describe('teslimat onayı (FR-34–FR-36, BR-10–BR-12)', () => {
     await dene(d, 'YANLISKOD001');
     expect((await dene(d, d.parca.etiket_kodu)).status).toBe(200);
     expect((await istek(d.alici, 'get', '/siparisler')).body[0].uyusmazlik).toBeNull();
+    expect((await istek(await oyuncu('ADMIN'), 'get', '/admin/uyusmazliklar?durum=sonuclanan')).body).toHaveLength(0);
   });
 
   it('başkasının siparişi onaylanamaz; teslim edilmeden kod girilemez', async () => {
