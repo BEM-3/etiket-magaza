@@ -124,6 +124,7 @@ describe('yetki matrisi (FR-05, SRS 3.2)', () => {
       '/katalog/urunler': ['KATALOG'],
       '/depo/siparisler': ['DEPO'], '/kargo-simulasyonu/yoldakiler': ['DEPO'],
       '/admin/kullanicilar': ['ADMIN'], '/admin/parametreler': ['ADMIN'], '/admin/uyusmazliklar': ['ADMIN'],
+      '/dashboard': ['UYE', 'KATALOG', 'DEPO', 'ADMIN'],
     };
     for (const [uc, izinli] of Object.entries(uclar)) {
       expect((await istek(null, 'get', uc)).status, `${uc} girişsiz`).toBe(401);
