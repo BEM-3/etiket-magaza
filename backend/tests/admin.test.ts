@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { kodGirilmeyenIadeleriTamamla } from '../src/jobs/isler.js';
 import { odemeServisi } from '../src/services/odeme.js';
 import { ekle, GUN } from '../src/services/zaman.js';
-import { app, db, ilanAc, istek, oyuncu, PNG, request, sahipliParca, satici, SIFRE, takipNo, temizle, teslimBildir, teslimEdilmisIkinciEl, urun } from './yardimci.js';
+import { ADRES, app, db, ilanAc, istek, oyuncu, PNG, request, sahipliParca, satici, SIFRE, takipNo, temizle, teslimBildir, teslimEdilmisIkinciEl, urun } from './yardimci.js';
 
 beforeEach(temizle);
 
@@ -159,5 +159,53 @@ describe('kod uyuşmazlığı kararı (FR-40, FR-41, BR-14, BR-16, BR-17)', () =
     await db.kullanici.update({ where: { kullanici_id: u.alici.id }, data: { uyari_sayisi: 2 } });
     await u.karar('SATICI').expect(200);
     expect((await db.kullanici.findUniqueOrThrow({ where: { kullanici_id: u.alici.id } })).hesap_durumu).toBe('ASKIDA');
+  });
+});
+
+describe('dashboard (FR-42)', () => {
+  const deger = (b: { gostergeler: { ad: string; deger: number }[] }, ad: string) => b.gostergeler.find((g) => g.ad === ad)?.deger;
+
+  it('admin: ciro ayrımı, komisyon, iade oranı, aylık grafik ve CSV', async () => {
+    const admin = await oyuncu('ADMIN');
+    const d = await teslimEdilmisIkinciEl(1800);
+    let r = await istek(admin, 'get', '/dashboard');
+    expect(deger(r.body, 'Mağaza cirosu')).toBe(3500);
+    expect(deger(r.body, 'İkinci el cirosu')).toBe(1800);
+    expect(deger(r.body, 'Komisyon geliri')).toBe(0);
+    await istek(d.alici, 'post', `/siparisler/${d.siparisId}/teslimat-onayi`, { etiket_kodu: d.parca.etiket_kodu }).expect(200);
+    r = await istek(admin, 'get', '/dashboard');
+    expect(deger(r.body, 'Komisyon geliri')).toBe(270);
+    expect(r.body.aylik).toHaveLength(13);
+    const c = await istek(admin, 'get', '/dashboard/csv/aylik_ciro');
+    expect(c.headers['content-type']).toContain('text/csv');
+    expect(c.text.split('\r\n')[0]).toBe('﻿Ay;Mağaza (TL);İkinci el (TL);Toplam (TL)');
+    expect((await istek(admin, 'get', '/dashboard/csv/olmayan')).status).toBe(404);
+  });
+
+  it('tarih aralığı uygulanır ve doğrulanır', async () => {
+    const admin = await oyuncu('ADMIN');
+    await teslimEdilmisIkinciEl();
+    expect(deger((await istek(admin, 'get', '/dashboard?baslangic=2020-01-01&bitis=2020-02-01')).body, 'İkinci el cirosu')).toBe(0);
+    expect((await istek(admin, 'get', '/dashboard?baslangic=2026-02-01&bitis=2026-01-01')).status).toBe(400);
+    expect((await istek(admin, 'get', '/dashboard?baslangic=dun')).status).toBe(400);
+  });
+
+  it('katalog, depo ve üye göstergeleri', async () => {
+    const [katalog, depo, o] = [await oyuncu('KATALOG'), await oyuncu('DEPO'), await oyuncu()];
+    const { varyant_id } = await urun({ stok: 3, fiyat: 500 });
+    await urun();
+    const { body } = await istek(o, 'post', '/odeme/magaza', { kalemler: [{ varyant_id, adet: 2 }], adres: ADRES });
+    await istek(o, 'post', '/odeme/sonuc', { belirtec: body.odeme_belirteci, basarili: true }).expect(201);
+    const k = (await istek(katalog, 'get', '/dashboard')).body;
+    expect([deger(k, 'Satışta'), deger(k, 'Stoku 5’in altındaki varyant')]).toEqual([2, 2]);
+    expect(k.tablolar.azalan_stok.satirlar.map((s: unknown[]) => s[3]).sort()).toEqual([0, 1]);
+    const dp = (await istek(depo, 'get', '/dashboard')).body;
+    expect([deger(dp, 'Hazırlanacak sipariş'), deger(dp, 'Depodaki parça'), deger(dp, 'Stoku kalmayan varyant')]).toEqual([1, 3, 1]);
+
+    const d = await teslimEdilmisIkinciEl(1800);
+    await istek(d.alici, 'post', `/siparisler/${d.siparisId}/teslimat-onayi`, { etiket_kodu: d.parca.etiket_kodu });
+    const s = (await istek(d.satici, 'get', '/dashboard')).body;
+    expect([deger(s, 'Tamamlanan satış'), deger(s, 'Bekleyen hakediş'), deger(s, 'Ödenen hakediş')]).toEqual([1, 1530, 0]);
+    expect((await istek(d.alici, 'get', '/dashboard')).body.tablolar.satislar.satirlar).toEqual([]);
   });
 });

@@ -16,6 +16,7 @@ import IlanDetay from './pages/IlanDetay';
 import IlanVer from './pages/IlanVer';
 import Katalog from './pages/Katalog';
 import Odeme from './pages/Odeme';
+import Panel from './pages/Panel';
 import SaticiPaneli from './pages/SaticiPaneli';
 import Sepet from './pages/Sepet';
 import Siparislerim from './pages/Siparislerim';
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="ilanlarim" element={yalniz('UYE', <SaticiPaneli />)} />
         <Route path="katalog" element={yalniz('KATALOG', <Katalog />)} />
         <Route path="depo" element={yalniz('DEPO', <Depo />)} />
+        <Route path="panel" element={<Korumali roller={['KATALOG', 'DEPO']}><Panel /></Korumali>} />
         <Route path="admin" element={yalniz('ADMIN', <AdminPanel />)} />
         <Route path="admin/uyusmazliklar" element={yalniz('ADMIN', <AdminUyusmazliklar />)} />
         <Route path="admin/kullanicilar" element={yalniz('ADMIN', <AdminKullanicilar />)} />

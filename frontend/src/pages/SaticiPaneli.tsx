@@ -5,6 +5,7 @@ import { SIPARIS_DURUMU, tarihSaat, tl } from '../api/bicim';
 import { api, useVeri } from '../api/istemci';
 import { Alan, BagButon, Bos, Buton, Hata, KodAlani, kodTamam, Kutu, Not, Ozet, Pencere, Rozet, SayfaBasligi, useMesgul, Yukleniyor } from '../components/arayuz';
 import { useBildirim } from '../components/bildirim';
+import { DonemPanosu } from '../components/Pano';
 import { SaticiProfili } from './IlanVer';
 
 type PanelVeri = {
@@ -152,6 +153,7 @@ export default function SaticiPaneli() {
           </div>
         </Kutu>
       )}
+      <DonemPanosu baslik="Dönem raporu" />
       {profil.veri && <Kutu baslik="Satıcı profili"><SaticiProfili profil={profil.veri} kaydedildi={profil.yenile} /></Kutu>}
 
       <Pencere acik={duzenlenen !== null} kapat={() => setDuzenlenen(null)} baslik="Fiyat değiştir">

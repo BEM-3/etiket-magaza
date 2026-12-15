@@ -1,5 +1,6 @@
 // PROJ-13 ve saf kurallar: kod üretimi, doğrulamalar, iş günü, CSV
 import { describe, expect, it } from 'vitest';
+import { csv } from '../src/modules/dashboard.js';
 import { coz, etiketKoduUret, gizliAd, ibanGecerli, kodDuzenle, sifrele, sonDort, tcGecerli } from '../src/services/guvenlik.js';
 import { parametreHatasi, tutarlilikHatasi } from '../src/services/parametre.js';
 import { isGunuSonu } from '../src/services/zaman.js';
@@ -54,5 +55,12 @@ describe('parametre doğrulama (NFR-22)', () => {
   });
   it('çelişen katsayıları yakalar', () => {
     expect(tutarlilikHatasi({ KATSAYI_IYI_MIN: '0.9', KATSAYI_IYI_MAX: '0.5' })).toContain('Alt katsayı');
+  });
+});
+
+describe('CSV', () => {
+  it('kaçış, ondalık virgül ve formül koruması', () => {
+    const c = csv({ ad: 'x', basliklar: ['A', 'B'], satirlar: [['a;"b"', 12.5], ['=1+1', -3]] });
+    expect(c).toBe('﻿A;B\r\n"a;""b""";12,5\r\n\'=1+1;-3\r\n');
   });
 });
