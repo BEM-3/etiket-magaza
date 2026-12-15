@@ -6,9 +6,10 @@ import { dogrula, idOku } from '../middleware/dogrula.js';
 import { kendiKaydi, requireRole } from '../middleware/kimlik.js';
 import { bildir } from '../services/eposta.js';
 import { DURUM_TANIMLARI, komisyonHesapla } from '../services/fiyat.js';
-import { gizliAd, ibanGecerli, sifrele, sonDort, tcGecerli } from '../services/guvenlik.js';
-import { bulunamadi, cakisma } from '../services/hata.js';
-import { islemBaslat, kilitle } from '../services/islemler.js';
+import { gizliAd, gizliEsit, ibanGecerli, kodBicimiUygun, kodDuzenle, sifrele, sonDort, tcGecerli } from '../services/guvenlik.js';
+import { bulunamadi, cakisma, gecersiz } from '../services/hata.js';
+import { aliciHakliIadesiniTamamla, islemBaslat, kilitle } from '../services/islemler.js';
+import { odemeServisi } from '../services/odeme.js';
 import { parametre, resmiTatiller } from '../services/parametre.js';
 import { ekle, GUN, isGunuSonu, SAAT } from '../services/zaman.js';
 import { takipNoBosMu, takipNoSemasi } from './kargo.js';
@@ -150,4 +151,36 @@ saticiYollari.post('/siparisler/:id/kargo', async (req, res) => {
   });
   await bildir(aliciId, `Siparişiniz kargoda (#${id})`, `Satıcı ürünü kargoya verdi. Takip numarası: ${takip_no}`);
   res.json({ mesaj: 'Kargo bilgisi kaydedildi.' });
+});
+
+// --- Geri dönen ürün (BR-14, BR-16) ---
+
+saticiYollari.post('/iadeler/:id/kod', async (req, res) => {
+  const id = idOku(req);
+  const { etiket_kodu } = dogrula(
+    z.object({
+      etiket_kodu: z.string('Etiket kodunu girin.').transform(kodDuzenle)
+        .refine(kodBicimiUygun, 'Etiket kodu 12 harf veya rakamdan oluşmalıdır.'),
+    }),
+    req.body,
+  );
+  const on = await db.iadeTalebi.findUnique({ where: { iade_id: id }, include: { siparis: true } });
+  if (!on) throw bulunamadi('İade kaydı bulunamadı.');
+  kendiKaydi(req, on.siparis.satici_id);
+  const sonuc = await islemBaslat(async (tx) => {
+    await kilitle(tx, 'siparis', on.siparis_id);
+    const iade = await tx.iadeTalebi.findUniqueOrThrow({ where: { iade_id: id }, include: { kalem: { include: { birim: true } } } });
+    if (iade.iade_durumu !== 'URUN_YOLDA') throw cakisma('Bu iade için kod girişi beklenmiyor.');
+    if (!iade.urun_teslim_tarihi) throw cakisma('Ürün henüz size teslim edilmedi.');
+    if (!gizliEsit(iade.kalem.birim!.etiket_kodu, etiket_kodu)) {
+      // BR-16: alıcı farklı bir ürün göndermiş olabilir; yönetici inceler.
+      await tx.iadeTalebi.update({ where: { iade_id: id }, data: { iade_durumu: 'ADMIN_INCELEMESINDE', satici_kod_onayi: false } });
+      return null;
+    }
+    return aliciHakliIadesiniTamamla(tx, id, true);
+  });
+  if (!sonuc) throw gecersiz('Kod, gönderdiğiniz ürünün koduyla eşleşmedi. Kayıt yönetici incelemesine iletildi.', 'KOD_ESLESMEDI');
+  await odemeServisi.iadeEt(sonuc.ref, sonuc.iadeTutari);
+  await bildir(sonuc.siparis.alici_id, `Ödemeniz iade edildi (#${sonuc.siparis.siparis_id})`, 'Satıcı ürünü teslim aldı ve ödemeniz iade edildi.');
+  res.json({ mesaj: 'Kod doğrulandı. Parça gardırobunuza döndü ve ödeme alıcıya iade edildi.' });
 });

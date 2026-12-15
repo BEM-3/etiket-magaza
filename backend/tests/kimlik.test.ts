@@ -109,3 +109,27 @@ describe('giriş (FR-03, FR-06, NFR-06, NFR-07)', () => {
     expect((await istek(null, 'get', '/kimlik/ben')).status).toBe(401);
   });
 });
+
+describe('yetki matrisi (FR-05, SRS 3.2)', () => {
+  it('TC-03: üye admin ucuna 403 alır', async () => {
+    const r = await istek(await oyuncu(), 'get', '/admin/kullanicilar');
+    expect(r.status).toBe(403);
+    expect(r.body.mesaj).toBe('Bu işlem için yetkiniz yok.');
+  });
+
+  it('her rol yalnızca kendi modülüne erişir', async () => {
+    const roller = { UYE: await oyuncu('UYE'), KATALOG: await oyuncu('KATALOG'), DEPO: await oyuncu('DEPO'), ADMIN: await oyuncu('ADMIN') };
+    const uclar = {
+      '/siparisler': ['UYE'], '/gardirop': ['UYE'], '/satici/panel': ['UYE'],
+      '/katalog/urunler': ['KATALOG'],
+      '/depo/siparisler': ['DEPO'], '/kargo-simulasyonu/yoldakiler': ['DEPO'],
+      '/admin/kullanicilar': ['ADMIN'], '/admin/parametreler': ['ADMIN'], '/admin/uyusmazliklar': ['ADMIN'],
+    };
+    for (const [uc, izinli] of Object.entries(uclar)) {
+      expect((await istek(null, 'get', uc)).status, `${uc} girişsiz`).toBe(401);
+      for (const [rol, o] of Object.entries(roller)) {
+        expect((await istek(o, 'get', uc)).status, `${uc} ${rol}`).toBe(izinli.includes(rol) ? 200 : 403);
+      }
+    }
+  });
+});

@@ -13,7 +13,7 @@
 | 8 | PROJ-20–22, 27: satıcı profili, kod doğrulama, ilan | @Docmaster64 | 12.12 | Tamamlandı |  |
 | 9 | PROJ-23–25: ilan detayı, satın alma, satıcı kargosu | @240502016-cloud | 13.12 | Tamamlandı |  |
 | 10 | PROJ-26: teslimat kodu onayı, zamanlanmış işler | @HappyCoder981 | 13.12 | Tamamlandı |  |
-| 11 | PROJ-28–29: admin, parametreler, uyuşmazlık | @Docmaster64 | 14.12 | Planlandı |  |
+| 11 | PROJ-28–29: admin, parametreler, uyuşmazlık | @Docmaster64 | 14.12 | Tamamlandı |  |
 | 12 | PROJ-30: dashboard ve CSV | @HappyCoder981 | 15.12 | Planlandı |  |
 | 13 | PROJ-31, 32, 34: test raporu, hata kayıtları, izlenebilirlik, demo | @Docmaster64 | 16.12 | Planlandı |  |
 | 14 | PROJ-33, 35: README, temiz kurulum, v1.0.0 | @240502016-cloud | 16.12 | Planlandı |  |

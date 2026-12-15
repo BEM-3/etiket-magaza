@@ -10,7 +10,7 @@ const MENU: Record<Rol, [string, string][]> = {
   UYE: [['/siparislerim', 'Siparişlerim'], ['/gardirop', 'Gardırobum'], ['/ilanlarim', 'İlanlarım']],
   KATALOG: [['/katalog', 'Katalog']],
   DEPO: [['/depo', 'Depo']],
-  ADMIN: [],
+  ADMIN: [['/admin', 'Panel'], ['/admin/uyusmazliklar', 'Uyuşmazlıklar'], ['/admin/kullanicilar', 'Kullanıcılar'], ['/admin/parametreler', 'Parametreler']],
 };
 
 function Arama() {

@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { SIPARIS_DURUMU, tarihSaat, tl } from '../api/bicim';
 import { api, useVeri } from '../api/istemci';
-import { Alan, BagButon, Bos, Buton, Hata, Kutu, Not, Ozet, Pencere, Rozet, SayfaBasligi, useMesgul, Yukleniyor } from '../components/arayuz';
+import { Alan, BagButon, Bos, Buton, Hata, KodAlani, kodTamam, Kutu, Not, Ozet, Pencere, Rozet, SayfaBasligi, useMesgul, Yukleniyor } from '../components/arayuz';
 import { useBildirim } from '../components/bildirim';
 import { SaticiProfili } from './IlanVer';
 
@@ -48,6 +48,37 @@ function KargoFormu({ s, bitti }: { s: PanelVeri['satislar'][number]; bitti: () 
   );
 }
 
+function IadeFormu({ i, bitti }: { i: PanelVeri['iadeler'][number]; bitti: () => void }) {
+  const [kod, setKod] = useState('');
+  const bildirim = useBildirim();
+  const [mesgul, calistir] = useMesgul();
+  const gonder = (e: FormEvent) => {
+    e.preventDefault();
+    void calistir(async () => {
+      try {
+        bildirim.basari((await api.post(`/satici/iadeler/${i.iade_id}/kod`, { etiket_kodu: kod })).data.mesaj);
+      } catch (x) {
+        bildirim.hata(x);
+      }
+      bitti();
+    });
+  };
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+      <div>
+        <p className="font-medium">{i.ad} <span className="font-normal text-ikincil">Sipariş #{i.siparis_id}</span></p>
+        <p className="text-sm text-ikincil">{i.urun_teslim_tarihi ? `Kodu ${tarihSaat(i.son_kod_tarihi)} tarihine kadar girin; girmezseniz ödeme alıcıya otomatik iade edilir.` : i.iade_kargo_takip_no ? `Yolda: ${i.iade_kargo_takip_no}` : 'Alıcının ürünü göndermesi bekleniyor.'}</p>
+      </div>
+      {i.urun_teslim_tarihi && (
+        <form onSubmit={gonder} className="flex flex-wrap gap-2">
+          <KodAlani deger={kod} degistir={setKod} gizliEtiket etiket="Gelen ürünün etiket kodu" className="w-52" />
+          <Buton type="submit" disabled={mesgul || !kodTamam(kod)}>Kodu doğrula</Buton>
+        </form>
+      )}
+    </li>
+  );
+}
+
 export default function SaticiPaneli() {
   const { veri: p, hata, yenile } = useVeri<PanelVeri>('/satici/panel');
   const profil = useVeri<{ tamam: boolean; iban: string | null; tc: string | null; ilan_kilit_bitis: string | null }>('/satici/profil');
@@ -81,6 +112,7 @@ export default function SaticiPaneli() {
       ]} />
       {p.ozet.uyari_sayisi > 0 && <Not>Hesabınızda {p.ozet.uyari_sayisi} uyarı var. Uyarı sınırına ulaşan hesap askıya alınır.</Not>}
       {bekleyen.length > 0 && <Kutu baslik="Kargolanmayı bekleyen satışlar"><ul className="divide-y">{bekleyen.map((s) => <KargoFormu key={s.siparis_id} s={s} bitti={yenile} />)}</ul></Kutu>}
+      {p.iadeler.length > 0 && <Kutu baslik="Geri dönen ürünler"><ul className="divide-y">{p.iadeler.map((i) => <IadeFormu key={i.iade_id} i={i} bitti={yenile} />)}</ul></Kutu>}
       <Kutu baslik="Aktif ilanlar">
         {p.ilanlar.length === 0 ? <Bos>Yayında ilanınız yok.</Bos> : (
           <div className="overflow-x-auto">

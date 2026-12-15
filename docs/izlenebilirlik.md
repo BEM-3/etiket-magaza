@@ -35,13 +35,13 @@ Kısaltmalar aktarılacak test dosyalarıdır: B = birim, K = kimlik, M = magaza
 | BR-11 | PROJ-26 | | TC-12 (İ) | Yapıldı (S-16) |
 | FR-36, BR-12 | PROJ-26 | | İ | Yapıldı (S-06) |
 | FR-38, BR-15 | – | | – | Ertelendi |
-| FR-39, BR-16 | PROJ-29 | | A | Yerelde hazır, kısmi: yalnızca BR-14 dalı |
-| FR-40, BR-14, NFR-14 | PROJ-29 | | A | Yerelde hazır (S-10, S-15) |
-| FR-41, BR-17 | PROJ-29 | | İ, A | Yerelde hazır (S-12) |
+| FR-39, BR-16 | PROJ-29 | | A | Kısmi: yalnızca BR-14 dalı |
+| FR-40, BR-14, NFR-14 | PROJ-29 | | A | Yapıldı (S-10, S-15) |
+| FR-41, BR-17 | PROJ-29 | | İ, A | Yapıldı (S-12) |
 | FR-42 | PROJ-30 | | A | Yerelde hazır (S-13) |
 | FR-43, BR-20 | PROJ-27 | | İ | Yapıldı |
-| FR-44 | PROJ-28 | | A | Yerelde hazır |
-| FR-45, NFR-22 | PROJ-28 | | A, B | Yerelde hazır |
+| FR-44 | PROJ-28 | | A | Yapıldı |
+| FR-45, NFR-22 | PROJ-28 | | A, B | Yapıldı |
 | FR-46, FR-47, BR-23 | – | | – | Ertelendi |
 | BR-25, BR-29 | PROJ-15, 24 | | TC-14 (M), TC-08 (İ) | Yapıldı |
 | NFR-16 | tüm ekranlar | | Elle: 360, 768, 1920 px | Yerelde hazır (Chromium) |

@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { GENEL_KLASOR, ortam } from './ortam.js';
 import { hataYakala } from './middleware/dogrula.js';
+import { adminYollari } from './modules/admin.js';
 import { depoYollari } from './modules/depo.js';
 import { gardiropYollari, ilanYollari } from './modules/ilan.js';
 import { entegrasyonYollari, kargoSimulasyonYollari } from './modules/kargo.js';
@@ -32,6 +33,7 @@ app.use('/api/siparisler', siparisYollari);
 app.use('/api/gardirop', gardiropYollari);
 app.use('/api/ilanlar', ilanYollari);
 app.use('/api/satici', saticiYollari);
+app.use('/api/admin', adminYollari);
 
 app.use((_req, res) => void res.status(404).json({ mesaj: 'Aradığınız adres bulunamadı.' }));
 app.use(hataYakala);
