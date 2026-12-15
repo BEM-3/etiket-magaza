@@ -8,8 +8,8 @@ import { useSepet } from './sepet';
 
 const MENU: Record<Rol, [string, string][]> = {
   UYE: [['/siparislerim', 'Siparişlerim'], ['/gardirop', 'Gardırobum'], ['/ilanlarim', 'İlanlarım']],
-  KATALOG: [['/katalog', 'Katalog']],
-  DEPO: [['/depo', 'Depo']],
+  KATALOG: [['/katalog', 'Katalog'], ['/panel', 'Raporlar']],
+  DEPO: [['/depo', 'Depo'], ['/panel', 'Raporlar']],
   ADMIN: [['/admin', 'Panel'], ['/admin/uyusmazliklar', 'Uyuşmazlıklar'], ['/admin/kullanicilar', 'Kullanıcılar'], ['/admin/parametreler', 'Parametreler']],
 };
 
