@@ -15,7 +15,7 @@
 | 10 | PROJ-26: teslimat kodu onayı, zamanlanmış işler | @HappyCoder981 | 13.12 | Tamamlandı | #34 |
 | 11 | PROJ-28–29: admin, parametreler, uyuşmazlık | @Docmaster64 | 14.12 | Tamamlandı | #37 |
 | 12 | PROJ-30: dashboard ve CSV | @HappyCoder981 | 15.12 | Tamamlandı | #47 |
-| 13 | PROJ-31, 32, 34: test raporu, hata kayıtları, izlenebilirlik, demo | @Docmaster64 | 16.12 | Tamamlandı |  |
+| 13 | PROJ-31, 32, 34: test raporu, hata kayıtları, izlenebilirlik, demo | @Docmaster64 | 16.12 | Tamamlandı | #58 |
 | 14 | PROJ-33, 35: README, temiz kurulum, v1.0.0 | @240502016-cloud | 16.12 | Planlandı |  |
 
 **30.11.2026:** Uygulama ekip kararıyla önce yerelde geliştirildi (Claude Code oturumu).
